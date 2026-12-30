@@ -1,0 +1,90 @@
+// Run: PLAYWRIGHT_PATH=/path/to/playwright node tests/landing.cjs [base]
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright')
+const assert = require('node:assert/strict')
+const { tmpdir } = require('node:os')
+const { join } = require('node:path')
+const base = new URL(process.argv[2] || 'http://127.0.0.1:36789')
+const landing = new URL(base.hostname.endsWith('.org') ? '/' : '/project.html', base)
+const app = 'https://openclubspace.app/'
+const repo = 'https://github.com/xinbenlv/OpenClubSpace'
+let step = 'launch'
+
+// Prevent any attempt to open a real microphone or a signaling connection.
+function guard() {
+  window.attempts = {media:0, sockets:0}
+  if (navigator.mediaDevices) {
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.attempts.media++
+      throw new DOMException('Not allowed', 'NotAllowedError')
+    }
+  }
+  window.WebSocket = new Proxy(window.WebSocket, {
+    construct() {
+      window.attempts.sockets++
+      throw new DOMException('Not allowed', 'SecurityError')
+    }
+  })
+}
+
+async function check(page, lang, size) {
+  const tag = lang === 'en' ? 'en' : 'zh-CN'
+  const label = lang === 'en' ? 'Start app' : '启动应用'
+  await page.selectOption('select#language', lang)
+  await page.locator('html[lang="' + tag + '"] #start-app').filter({hasText:label}).waitFor()
+  assert.equal(await page.inputValue('#language'), lang)
+  assert.equal(await page.getAttribute('a#start-app', 'href'), app)
+  assert((await page.innerText('#start-app')).replace(/\s+/g, ' ').includes(label))
+  const github = page.locator('a[href="' + repo + '"]:visible').first()
+  await github.waitFor()
+  const fits = await page.evaluate(async () => {
+    await document.fonts.ready
+    return document.documentElement.scrollWidth <= innerWidth &&
+      document.body.scrollWidth <= innerWidth &&
+      ['#language', '#start-app'].every(selector => {
+        const rect = document.querySelector(selector).getBoundingClientRect()
+        return rect.left >= -0.5 && rect.right <= innerWidth + 0.5 && rect.width > 0
+      })
+  })
+  assert(fits, 'Horizontal overflow or clipped controls')
+  const path = join(tmpdir(), 'openclubspace-landing-' + size + '-' + lang + '.png')
+  await page.screenshot({path, fullPage:true, animations:'disabled'})
+  assert.deepEqual(await page.evaluate(() => window.attempts), {media:0, sockets:0})
+  console.log('PASS:', step, path)
+}
+
+async function main() {
+  const browser = await chromium.launch({headless:true})
+  try {
+    const context = await browser.newContext({locale:'en-US', serviceWorkers:'block'})
+    await context.addInitScript(guard)
+    await context.route('**/*', route => {
+      const request = new URL(route.request().url())
+      return request.origin === landing.origin ? route.continue() : route.abort()
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    let errors = 0
+    page.on('pageerror', () => errors++)
+    page.on('websocket', () => errors++)
+    step = 'open landing page'
+    const response = await page.goto(landing.href)
+    assert(response?.ok())
+    await page.locator('select#language').waitFor()
+    for (const [size, width, height] of [['desktop',1440,960], ['mobile',390,844], ['small',320,690]]) {
+      await page.setViewportSize({width,height})
+      for (const lang of ['en','zh']) {
+        step = size + ' ' + lang
+        await check(page,lang,size)
+        assert.equal(errors, 0)
+      }
+    }
+    console.log('PASS: links verified without following them, no media, sockets or page errors')
+  } finally {
+    await browser.close()
+  }
+}
+
+main().catch(error => {
+  console.error('FAIL at ' + step + ' (' + error.name + ')')
+  process.exitCode = 1
+})

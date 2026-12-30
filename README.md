@@ -2,15 +2,15 @@
 
 OpenClubSpace is a browser-based voice chat app with an open lounge and invite-only rooms. Speakers exchange audio over WebRTC. A small Bun server serves the app and handles signaling.
 
-Run `bun server.mjs` and open [localhost](http://127.0.0.1:36789). The [public lounge](https://earshot-production-0b18767f.up.railway.app/#lobby) has ten seats and no host.
+Run `bun server.mjs` and open [localhost](http://127.0.0.1:36789). The [public lounge](https://openclubspace.app/#lobby) has ten seats and no host.
 
-[打开好友试用版](https://earshot-production-0b18767f.up.railway.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
+[项目主页](https://openclubspace.org/) · [启动应用](https://openclubspace.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
 
 ## 和朋友试一次语音房
 
 页面首次打开时，浏览器语言为中文的用户看到中文，其他用户看到英文。点击右上角的地球图标旁的语言名称可以切换。浏览器会记住选择。切换语言不会打断通话，也不会翻译昵称和主题。
 
-点击「直接进公共厅」或打开[公共语音厅](https://earshot-production-0b18767f.up.railway.app/#lobby)。无需创建房间、邀请或房主。昵称可留空。十人均直接上台，默认静音。点别人的头像可在本机静音。公共厅采用临时身份，所有人离开后，同一链接仍可用。公开链接允许陌生人加入。对等连接可能向其他人暴露 IP 地址。
+点击「直接进公共厅」或打开[公共语音厅](https://openclubspace.app/#lobby)。无需创建房间、邀请或房主。昵称可留空。十人均直接上台，默认静音。点别人的头像可在本机静音。公共厅采用临时身份，所有人离开后，同一链接仍可用。公开链接允许陌生人加入。对等连接可能向其他人暴露 IP 地址。
 
 邀请房按以下步骤使用。
 
@@ -35,11 +35,12 @@ Ping 表示往返时间。路径估算取半程往返加接收缓冲。两者都
 
 ## 开发与复测
 
-Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`，打开 http://127.0.0.1:36789 。部署时设置 PORT，并在外层终止 HTTPS，保留原 Host、Origin 和 WebSocket 升级。使用单副本，Dockerfile 只打包 server.mjs 与 public/。
+Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`，打开 http://127.0.0.1:36789 。部署时设置 PORT，并在外层终止 HTTPS，保留原 Host、Origin 和 WebSocket 升级。使用单副本，Dockerfile 只打包 server.mjs 与 public/。线上 .org 提供项目主页，.com 永久跳转到 .org，.app 提供语音应用。开发时打开 /project.html 预览主页。
 
 ```sh
 node --test tests/{audio,broadcast,control,diagnostics,rtc-stats,score,ticket}.test.mjs
 bun test tests/server.test.mjs
+node tests/landing.cjs http://127.0.0.1:36789
 node tests/lobby.cjs http://127.0.0.1:36789
 node tests/debug.cjs http://127.0.0.1:36789
 node tests/onset.cjs http://127.0.0.1:36789

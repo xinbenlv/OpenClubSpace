@@ -177,3 +177,35 @@ test('公共房限定十位嘉宾，离开后腾出位置，清空后可重新�
   })))
   expect((await enter(await createIdentity(),lobby.room)).peers).toEqual([])
 })
+
+test('官网不进入语音房，.com 只重定向到 .org，.app 和原有链接继续提供通话', async () => {
+  const {request}=await import('node:http')
+  const visit=(host,path='/')=>new Promise((resolve,reject)=>{
+    const req=request(origin+path,{headers:{Host:host}},res=>{
+      let body=''
+      res.setEncoding('utf8')
+      res.on('data',chunk=>{body+=chunk})
+      res.on('end',()=>resolve({code:res.statusCode,headers:res.headers,body}))
+    })
+    req.on('error',reject)
+    req.end()
+  })
+  for (const host of ['openclubspace.app','earshot-production-0b18767f.up.railway.app']) {
+    const app=await visit(host)
+    expect(app.code).toBe(200)
+    expect(app.body).toContain('id="join-lobby"')
+    expect(app.headers['permissions-policy']).toContain('microphone=(self)')
+  }
+  const project=await visit('openclubspace.org')
+  expect(project.code).toBe(200)
+  expect(project.body).toContain('id="start-app" href="https://openclubspace.app/"')
+  expect(project.headers['permissions-policy']).toContain('microphone=()')
+  expect((await visit('openclubspace.org','/signal')).code).toBe(404)
+  expect((await visit('openclubspace.org','/project.css')).code).toBe(200)
+  for(const path of ['/','/project.css?x=1','//example.invalid']) {
+    const redirect=await visit('openclubspace.com',path)
+    expect(redirect.code).toBe(308)
+    expect(new URL(redirect.headers.location).origin).toBe('https://openclubspace.org')
+    if(!path.startsWith('//')) expect(redirect.headers.location).toBe('https://openclubspace.org'+path)
+  }
+})

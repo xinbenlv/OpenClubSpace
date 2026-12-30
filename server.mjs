@@ -42,7 +42,7 @@ function bucket(limit, perSecond) {
 function serve(path, origin, head) {
   if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
   if (path === '/') path = '/index.html'
-  if (!/^\/(?:index\.html|style\.css|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+  if (!/^\/(?:(?:index|project)\.html|(?:style|project)\.css|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
     return new Response(null, { status: 404 })
   const file = Bun.file(import.meta.dir + '/public' + path)
   const type = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', svg: 'image/svg+xml' }
@@ -56,7 +56,7 @@ function serve(path, origin, head) {
         + "connect-src 'self' " + websocket + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)'
+      'Permissions-Policy': 'camera=(), geolocation=(), microphone=' + (path==='/project.html'?'()':'(self)')
     } }))
 }
 
@@ -117,6 +117,13 @@ export function startServer({
       const origin = (secure ? 'https://' : 'http://') + host
       if (req.method !== 'GET' && req.method !== 'HEAD')
         return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })
+      const hostname=host.replace(/:\d+$/, '').replace(/\.$/, '')
+      if (hostname === 'openclubspace.com')
+        return Response.redirect('https://openclubspace.org' + url.pathname + url.search, 308)
+      if (hostname === 'openclubspace.org') {
+        if (url.pathname === '/signal') return new Response(null, {status:404})
+        if (url.pathname === '/' || url.pathname === '/index.html') url.pathname = '/project.html'
+      }
       if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD')
       if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
       if (req.method !== 'GET' || req.headers.get('upgrade')?.toLowerCase() !== 'websocket')
