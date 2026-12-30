@@ -118,7 +118,7 @@ export function createAudio() {
 
   // Each packet owns a 100 ms slot on the audio clock. Gaps play silence.
   const queued = new Map()
-  let broadcaster, latest, latestTime
+  let broadcaster, latest, latestTime, lastFrame
   function reset() {
     for (const node of queued.values()) {
       node.onended = null
@@ -126,10 +126,11 @@ export function createAudio() {
       node.disconnect()
     }
     queued.clear()
+    lastFrame=null
     broadcaster = latest = latestTime = undefined
   }
 
-  function packet(source, seq, payload) {
+  function packet(source, seq, payload, at) {
     if (closed || !Number.isSafeInteger(seq) || seq < 0 || typeof payload !== 'string'
         || payload.length !== Math.ceil(SAMPLES / 3) * 4) return
     let bytes
@@ -149,6 +150,7 @@ export function createAudio() {
     if (latest === undefined || seq > latest) {
       latest = seq
       latestTime = when
+      lastFrame={source,at,received:Date.now(),wait:(when-now)*1000}
     }
     const buffer = context.createBuffer(1, SAMPLES, RATE)
     const samples = buffer.getChannelData(0)
@@ -174,5 +176,10 @@ export function createAudio() {
     return context.close()
   }
 
-  return { resume, input, route, speaking, capture, packet, reset, close }
+  function timing() {
+    return {running:context.state==='running',frame:lastFrame,
+      output:Number.isFinite(context.outputLatency) && Number.isFinite(context.baseLatency)
+        ? (context.baseLatency+context.outputLatency)*1000 : null}
+  }
+  return { resume, input, route, speaking, capture, packet, reset, close, timing }
 }

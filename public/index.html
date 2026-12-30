@@ -51,13 +51,21 @@
         </div>
         <button type="button" data-action="shuffle" class="swap"><svg class="i" width="17" height="17" aria-hidden="true"><use href="/art.svg#ishuffle"/></svg><span data-copy="shuffle"></span></button>
       </div>
+      <section id="lobby-entry" hidden>
+        <button id="join-lobby" type="button" class="btn" data-action="lobby" aria-describedby="lobby-note">
+          <i aria-hidden="true"></i><span data-copy="joinLobby"></span>
+          <svg class="i" aria-hidden="true" width="17" height="17"><use href="/art.svg#iarrow"/></svg>
+        </button>
+        <p id="lobby-note" data-copy="publicHint"></p>
+        <div class="divider" data-copy="orPrivate"></div>
+      </section>
       <div id="topic-field">
         <label for="topic"><span data-copy="topic"></span></label>
         <input id="topic" name="title" maxlength="40" data-hint="topicHint" autocomplete="off">
       </div>
       <p id="entry-error" role="alert" hidden></p>
       <button id="submit" class="btn primary" type="submit"></button>
-      <p class="privacy"><span data-copy="privacy"></span></p>
+      <p class="privacy" id="privacy"></p>
     </form>
   </main>
   <noscript>请开启 JavaScript 使用语音房。 <span lang="en">Enable JavaScript to use Earshot.</span></noscript>
@@ -68,6 +76,10 @@
         <div class="meta">
           <b><i></i><span id="status" role="status"></span></b>
           <button id="connection" type="button" data-action="network"></button>
+          <button id="debug-toggle" type="button" data-action="debug" aria-expanded="false" aria-controls="debug-panel">
+            <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+            <span data-copy="debug"></span>
+          </button>
         </div>
         <h1 id="room-title"></h1>
       </div>
@@ -88,6 +100,19 @@
           <div id="speaking" class="speaking"></div>
         </div>
         <div id="stage" class="grid"></div>
+        <section id="debug-panel" hidden aria-labelledby="debug-title">
+          <div class="debug-titlebar">
+            <h2 id="debug-title" data-copy="latency"></h2>
+            <span id="debug-mode"></span>
+            <button id="debug-more" type="button" data-action="debug-more" aria-expanded="false" aria-controls="debug-readings debug-help"></button>
+            <button id="debug-close" type="button" data-action="debug" data-aria="close">
+              <svg class="i" width="19" height="19" aria-hidden="true" viewBox="0 0 24 24"><use href="/art.svg#iclose"/></svg>
+            </button>
+          </div>
+          <button type="button" id="share-debug" data-action="share-debug" hidden></button>
+          <div id="debug-readings"></div>
+          <p id="debug-help"></p>
+        </section>
       </section>
       <aside>
         <div class="rhead">

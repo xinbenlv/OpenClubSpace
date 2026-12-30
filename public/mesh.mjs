@@ -1,3 +1,4 @@
+import { lobby } from './lobby.mjs'
 import { sign, verify } from './control.mjs'
 import { validate, branch } from './ticket.mjs'
 
@@ -42,7 +43,7 @@ export function mesh({ticket, me, ready, dropped, message, track, status, fatal}
     const advance = () => {
       if (!current() || !p.remoteProof || !p.localProof || p.introduced) return
       p.introduced = true
-      events.send(JSON.stringify({kind:'ticket',ticket}))
+      events.send(JSON.stringify(ticket===lobby ? {kind:'lobby'} : {kind:'ticket',ticket}))
     }
     events.onopen = async () => {
       try {
@@ -62,10 +63,12 @@ export function mesh({ticket, me, ready, dropped, message, track, status, fatal}
         advance()
       } else if (!p.auth) {
         const t = data.ticket
-        if (data.kind !== 'ticket' || t?.room !== room || t.owner !== ticket.owner || !await validate(t)) return reject()
+        if (ticket===lobby) {
+          if(data.kind!=='lobby') return reject()
+        } else if (data.kind !== 'ticket' || t?.room !== room || t.owner !== ticket.owner || !await validate(t)) return reject()
         if (!current()) return
         p.auth = true
-        ready(id, branch(t))
+        ready(id, ticket===lobby ? id : branch(t))
         if (p.audio) track(id,p.audio)
       } else await message(id,data,false)
     }
@@ -199,5 +202,10 @@ export function mesh({ticket, me, ready, dropped, message, track, status, fatal}
     for (const id of peers.keys()) closePeer(id)
   }
   connect()
-  return {send,publish,close}
+  async function stats(id) {
+    const p=peers.get(id)
+    if (!p?.auth || p.pc.connectionState!=='connected') return null
+    return p.pc.getStats()
+  }
+  return {send,publish,close,stats}
 }

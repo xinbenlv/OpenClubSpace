@@ -1,4 +1,5 @@
 // Earshot 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
+import { lobby, lobbyLimit } from './public/lobby.mjs'
 import { verify } from './public/control.mjs'
 
 const MAX_PEERS = 16
@@ -95,7 +96,7 @@ export function startServer({
     const peers = rooms.get(room) ?? new Map()
     const old = peers.get(id)
     if (old) end(old, 4001)
-    if (peers.size >= MAX_PEERS) return end(ws, 4002)
+    if (peers.size >= (room===lobby.room ? lobbyLimit : MAX_PEERS)) return end(ws, 4002)
     clearTimeout(state.timeout)
     Object.assign(state, { room, id })
     rooms.set(room, peers)

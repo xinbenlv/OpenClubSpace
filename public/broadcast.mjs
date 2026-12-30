@@ -75,7 +75,7 @@ export function broadcast({me,room,audio,send,people}) {
     if (seen.size>512) seen.delete(seen.values().next().value)
     if (people.get(self).relay && f.leads.includes(self) && id===origin)
       for (const to of listeners) if (!f.leads.includes(to)) forward(to,f)
-    if (audio.packet(f.source,f.seq,f.voice)) {
+    if (audio.packet(f.source,f.seq,f.voice,f.at)) {
       played=Date.now()
       ledger.heard({source:f.source,seq:f.seq,via:id,deadline:played+300})
     }

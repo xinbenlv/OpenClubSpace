@@ -1,5 +1,6 @@
 // 离线回环测试。运行 bun test tests/server.test.mjs，每例使用独立的临时端口。
 import { beforeEach, afterEach, expect, test } from 'bun:test'
+import { lobby, lobbyLimit } from '../public/lobby.mjs'
 import { startServer } from '../server.mjs'
 import { createIdentity, sign } from '../public/control.mjs'
 
@@ -152,4 +153,27 @@ test('拒绝未入房协商、格式错误及超长字段', async () => {
     client.send({t:'rtc', to:b.id, data})
     expect(await client.next()).toEqual({closed:1008})
   }
+})
+
+test('公共房限定十位嘉宾，离开后腾出位置，清空后可重新加入', async () => {
+  const first=await enter(await createIdentity(),lobby.room)
+  expect(lobbyLimit).toBe(10)
+  for(let i=1;i<lobbyLimit;i++) {
+    const peer=await enter(await createIdentity(),lobby.room)
+    expect(peer.peers.length).toBe(i)
+  }
+  const extra=await connect()
+  extra.send(await proof(await createIdentity(),extra.nonce,lobby.room))
+  expect(await extra.next()).toEqual({closed:4002})
+  await new Promise(resolve=>{
+    first.ws.addEventListener('close',resolve,{once:true})
+    first.ws.close()
+  })
+  const next=await enter(await createIdentity(),lobby.room)
+  expect(next.peers.length).toBe(9)
+  await Promise.all([...clients].filter(ws=>ws.readyState===1).map(ws=>new Promise(done=>{
+    ws.addEventListener('close',done,{once:true})
+    ws.close()
+  })))
+  expect((await enter(await createIdentity(),lobby.room)).peers).toEqual([])
 })
