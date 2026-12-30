@@ -174,3 +174,30 @@ dialog .hint{font-size:13px;margin-top:18px}
   #stage:has(.tile:nth-child(9)) {grid-template-columns:repeat(5,minmax(0,1fr))}
   #stage:has(.tile:nth-child(9)) .portrait {width:min(7.1vw,11vh,98px)}
 }
+
+/* Keep the picker outside the part of the header redrawn on room updates. */
+.language{position:relative;display:inline-flex;align-items:center;color:var(--quiet);flex:none}
+.language svg{position:absolute;pointer-events:none}
+.language svg:first-child{left:0}
+.language svg:last-child{right:0}
+.language select{appearance:none;background:transparent;border:0;color:inherit;font-family:inherit;font-size:14px;font-weight:550;cursor:pointer;min-height:44px;padding:0 17px 0 22px;text-align:center}
+.language:hover,.language:focus-within{color:var(--accent)}
+html[lang=zh-CN] #language{width:71px}
+h2 [data-copy]{font-weight:inherit}
+html[lang=en] h1{font-family:Georgia,"Songti SC",serif}
+@media(max-width:620px){
+  .actions{gap:16px}
+  .language select{font-size:13px}
+  .help span{display:none}
+  .help,.share{width:30px;min-height:40px}
+  #top{gap:12px}
+  #invitation .btn{padding-inline:13px;min-width:0}
+  html[lang=en] .tools:has(.outline) .btn{padding-inline:10px}
+  html[lang=en] .audio-control{font-size:12px}
+}
+@media(max-width:365px){
+  .actions,#top{gap:8px}
+  .logo{font-size:23px}
+  .logo svg{width:25px}
+  html[lang=en] .tools:has(.outline) .btn{padding-inline:8px}
+}

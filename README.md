@@ -4,6 +4,8 @@
 
 ## 和朋友试一次语音房
 
+页面首次打开时，浏览器语言为中文的用户看到中文，其他用户看到英文。点击右上角的地球图标旁的语言名称可以切换。浏览器会记住选择。切换语言不会打断通话，也不会翻译昵称和主题。
+
 1. 用 Safari、Chrome 或 Firefox 打开网页。输入昵称与主题，创建房间。开麦需要单独点击并授权。手机请保持网页在前台。
 2. 点右上角「分享房间」，私发邀请给朋友。朋友点链接填昵称即可听。每间房最多 16 人，台上共 10 席，含房主与联席主持。建议先用 3 至 5 台设备，佩戴耳机。
 3. 听众可举手。房主和联席主持可点头像或「举手申请」邀请。听众点接受后仍保持静音，须自己开麦。房主可将嘉宾设为联席主持。房主掉线，在线联席主持依次接替。所有主持都离线时，在线嘉宾继续通话、混音，房间暂停新邀请。
@@ -24,6 +26,7 @@ Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`�
 ```sh
 node --test tests/{audio,broadcast,control,score,ticket}.test.mjs
 bun test tests/server.test.mjs
+node tests/language.cjs http://127.0.0.1:36789
 node tests/friends.cjs http://127.0.0.1:36789
 node tests/friends.cjs http://127.0.0.1:36789 indirect
 node tests/friends.cjs http://127.0.0.1:36789 full

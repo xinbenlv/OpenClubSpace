@@ -1,3 +1,4 @@
+import { language, setLanguage, t, connectionsLabel, speakingLabel } from './i18n.mjs'
 // Earshot presentation. Room authority and WebRTC state live in app.mjs.
 const el = id => document.getElementById(id)
 const panel = el('panel')
@@ -13,7 +14,6 @@ try {
     sprite=''
   }
 } catch {}
-const roles = {owner:'房主', cohost:'联席主持', speaker:'嘉宾', listener:'听众'}
 const escape = value => String(value).replace(/[&<>"']/g, c =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c])
 const icon = (id,size=19) => `<svg aria-hidden="true" class="i" width="${size}" height="${size}" viewBox="0 0 24 24"><use href="${sprite}#i${id}"/></svg>`
@@ -22,7 +22,7 @@ const face = n => `<svg class="face" aria-hidden="true" viewBox="0 0 100 100"><u
 const button = (action, text, css='btn outline', id='', label='', disabled=false) =>
   `<button type="button" data-action="${action}" class="${css}" data-id="${escape(id)}"${label ? ` aria-label="${escape(label)}"` : ''}${disabled ? ' disabled' : ''}>${text}</button>`
 
-let dispatch, state, avatar, isInvite, view, selected, timer, limit, filters
+let dispatch, state, avatar, isInvite, view, selected, timer, limit, filters, entryError, notice
 const person = id => state.people.find(p => p.id === id)
 const markup = new WeakMap()
 function put(id, html) {
@@ -43,7 +43,8 @@ function write(id, text) {
 export function toast(message) {
   clearTimeout(timer)
   const box = panel.open ? el('panel-toast') : el('toast')
-  box.textContent = message
+  notice = message
+  box.textContent = t(message)
   box.hidden = false
   timer = setTimeout(() => { box.hidden = true }, 3800)
 }
@@ -57,7 +58,7 @@ function show(action,id) {
   selected = id
   limit = 40
   if (action === 'search') {
-    put('panel-body','<input type="search" id="query" placeholder="搜索昵称" aria-label="搜索听众昵称" autocomplete="off"><div id="results"></div>')
+    put('panel-body','<input type="search" id="query" placeholder="'+t('searchHint')+'" aria-label="'+t('searchLabel')+'" autocomplete="off"><div id="results"></div>')
     el('query').value = ''
   }
   updatePanel()
@@ -75,102 +76,120 @@ export function welcome({invite,title,name,avatar:picture,error}) {
   isInvite = Boolean(invite)
   el('home').hidden = false
   el('room').hidden = true
-  document.title = 'Earshot · 网页语音房'
-  put('top',button('help',icon('link',17)+'如何加入房间？','help'))
-  write('eyebrow',invite ? '语音房邀请' : '网页语音房')
-  write('headline',invite ? title || '朋友邀请你来听听' : '开个房间，聊聊吧。')
-  write('subtitle',invite ? '无需登录，收听时不会打开麦克风。' : '把链接发给朋友，打开网页就能一起说话。')
-  write('form-title',invite ? '加入房间' : '创建房间')
   const topic = el('topic')
   el('topic-field').hidden = topic.disabled = isInvite
-  topic.required = !invite
+  topic.required = !isInvite
   topic.value = title || ''
   el('name').value = name || ''
   changeAvatar(validAvatar(picture) ? picture : Math.floor(Math.random()*28))
-  put('submit', invite ? icon('headphones')+'进入收听' : '创建房间'+icon('arrow'))
   el('submit').disabled = false
-  write('entry-error', error || '')
-  el('entry-error').hidden = !error
+  entryError = error
+  drawWelcome()
+}
+
+// Keep the draft, selected avatar and submit state when switching languages.
+function drawWelcome() {
+  document.title = 'Earshot · '+t('home')
+  put('top',button('help',icon('link',17)+'<span>'+t('help')+'</span>','help','',t('help')))
+  write('eyebrow',t(isInvite ? 'invitation' : 'home'))
+  write('headline',isInvite ? el('topic').value || t('invited') : t('welcome'))
+  write('subtitle',t(isInvite ? 'joinHint' : 'description'))
+  write('form-title',t(isInvite ? 'join' : 'create'))
+  put('submit', isInvite ? icon('headphones')+t('listen') : t('create')+icon('arrow'))
+  write('entry-error', entryError ? t(entryError) : '')
+  el('entry-error').hidden = !entryError
+}
+
+function localize() {
+  document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
+  el('language').value = language
+  for (const node of document.querySelectorAll('[data-copy]')) node.textContent = t(node.dataset.copy)
+  for (const node of document.querySelectorAll('[data-aria]')) node.setAttribute('aria-label',t(node.dataset.aria))
+  for (const node of document.querySelectorAll('[data-hint]')) {
+    node.placeholder = t(node.dataset.hint)
+    node.setCustomValidity('')
+  }
+  if (notice && !el('toast').hidden) write('toast',t(notice))
 }
 
 function tile(p) {
   const speaker = p.role !== 'listener'
   const live = speaker && p.speaking && !p.muted
   const badge = live ? 'audio' : speaker ? (p.muted ? 'mute':'mic') : p.raised ? 'hand':''
-  const status = live ? '正在说话' : speaker && p.muted ? '已静音' : p.raised ? '已举手' : ''
+  const status = live ? t('speaking') : speaker && p.muted ? t('muted') : p.raised ? t('raised') : ''
   const mine = p.id === state.me
   const html = `<span class="portrait ${live?'live':''}">${face(p.avatar)}
     ${badge ? `<span class="badge ${live||p.raised?'on':''}">${icon(badge,16)}</span>` : ''}</span>
-    <b><bdi>${escape(p.name)}</bdi>${mine ? '<em>我</em>':''}</b>
-    ${speaker ? `<small class="${p.role==='owner'?'owner':''}">${p.role==='owner'?icon('crown',14):''}${roles[p.role]}</small>` : ''}`
-  return button('profile',html,'tile',p.id,[p.name,mine?'我':'',roles[p.role],status].filter(Boolean).join(' · '))
+    <b><bdi>${escape(p.name)}</bdi>${mine ? '<em>'+t('self')+'</em>':''}</b>
+    ${speaker ? `<small class="${p.role==='owner'?'owner':''}">${p.role==='owner'?icon('crown',14):''}${t(p.role)}</small>` : ''}`
+  return button('profile',html,'tile',p.id,[p.name,mine?t('self'):'',t(p.role),status].filter(Boolean).join(' · '))
 }
 
 function profile(p) {
   const {me, owner, canManage} = state
   const own = me === owner
-  let html = face(p.avatar)+`<h3><bdi>${escape(p.name)}</bdi></h3><p>${roles[p.role]}${p.raised?' · 已举手':''}${p.id===state.mixer?' · 正在混音':''}</p>`
+  let html = face(p.avatar)+`<h3><bdi>${escape(p.name)}</bdi></h3><p>${t(p.role)}${p.raised?' · '+t('raised'):''}${p.id===state.mixer?' · '+t('mixing'):''}</p>`
   if (p.id === me) {
     if (p.role === 'listener') html += relayControl()
-    if (p.role === 'cohost') html += button('leave','回到听众席')
-    return html + button('network',icon('audio')+'连接与播放')
+    if (p.role === 'cohost') html += button('leave',t('stepDown'))
+    return html + button('network',icon('audio')+t('network'))
   }
-  html += button('follow',p.following ? icon('check')+'已关注' : icon('plus')+'关注','btn '+(p.following?'soft':'primary'),p.id)
+  html += button('follow',p.following ? icon('check')+t('following') : icon('plus')+t('follow'),'btn '+(p.following?'soft':'primary'),p.id)
   if (canManage && p.role==='listener') {
     html += invite(p)
   }
-  if (own && p.role==='speaker') html += button('grant','设为联席主持','btn outline',p.id)
-  if (own && p.role==='cohost') html += button('revoke','取消联席主持','btn outline',p.id)
-  if (canManage && p.role==='speaker') html += button('remove','请回听众席','btn outline',p.id)
+  if (own && p.role==='speaker') html += button('grant',t('grant'),'btn outline',p.id)
+  if (own && p.role==='cohost') html += button('revoke',t('revoke'),'btn outline',p.id)
+  if (canManage && p.role==='speaker') html += button('remove',t('remove'),'btn outline',p.id)
   return html
 }
 
 function invite(p) {
   const full = state.seats >= 10
-  return button('invite',p.invited ? '已邀请' : full ? '台上已满':'邀请上台','btn outline',p.id,'',full || p.invited)
+  return button('invite',p.invited ? t('sent') : full ? t('fullStage'):t('invite'),'btn outline',p.id,'',full || p.invited)
 }
 function relayControl() {
-  return '<p class="hint">转发可帮助其他听众收听，会使用额外的上传流量和电量。</p>' +
-    button('relay',state.relay?'停止转发':'允许转发音频','btn '+(state.relay?'soft':'outline'))
+  return '<p class="hint">' + t('relayHint') + '</p>' +
+    button('relay',state.relay?t('relayOff'):t('relayOn'),'btn '+(state.relay?'soft':'outline'))
 }
 function updatePanel() {
   if (!view) return
   let title, html
   switch(view) {
     case 'avatars':
-      title = '选择头像'
+      title = t('chooseAvatar')
       html = '<div class="picker">'+Array.from({length:28},(_,i) =>
-        button('pick',face(i),avatar===i?'picked':'',i,'头像 '+(i+1))).join('')+'</div>'
+        button('pick',face(i),avatar===i?'picked':'',i,t('avatar')+' '+(i+1))).join('')+'</div>'
       break
     case 'help':
-      title = '如何加入房间？'
-      html = '<p>请朋友在房间里点击「分享房间」，把邀请链接私发给你。打开链接，填好昵称，就能进入收听。</p><p>收听无需登录。上台后，你可以自行打开麦克风。</p>'
+      title = t('help')
+      html = '<p>' + t('helpLink') + '</p><p>' + t('helpMic') + '</p>'
       break
     case 'profile': {
       const p = person(selected)
-      if (!p) { close(); toast('对方已离开房间'); return }
-      title = '个人名片'
+      if (!p) { close(); toast('left'); return }
+      title = t('profile')
       html = profile(p)
       break
     }
     case 'network':
-      title = '连接与播放'
-      html = `<p>${escape(state.status)} · 直连 ${Number(state.connections)||0} 人</p>` +
-        button('resume',icon('headphones')+'恢复播放','btn primary') +
+      title = t('network')
+      html = `<p>${t(state.status)} · ${connectionsLabel(state.connections)}</p>` +
+        button('resume',icon('headphones')+t('resume'),'btn primary') +
         (person(state.me)?.role === 'listener' ? relayControl() : '') +
-        '<p class="hint">每房最多 16 人，台上共 10 席。手机请保持网页在前台。通话不畅时可切换网络。</p>' +
-        '<p class="hint">对等连接可能向其他参与者暴露 IP 地址。请勿公开邀请链接。</p>'
+        '<p class="hint">' + t('connectionHint') + '</p>' +
+        '<p class="hint">' + t('privacy') + '</p>'
       break
     case 'hands':
       if (!state.canManage) { close(); return }
-      title = '举手申请 · '+filters.hands.length
-      html = filters.hands.map(p => `<div class="request">${button('profile',face(p.avatar)+'<bdi>'+escape(p.name)+'</bdi>','who',p.id)}${invite(p)}</div>`).join('') || '<p>还没有人举手。</p>'
+      title = t('hands')+' · '+filters.hands.length
+      html = filters.hands.map(p => `<div class="request">${button('profile',face(p.avatar)+'<bdi>'+escape(p.name)+'</bdi>','who',p.id)}${invite(p)}</div>`).join('') || '<p>' + t('noHands') + '</p>'
       break
     case 'search': {
       const q = el('query').value.trim().toLocaleLowerCase()
       const rows = filters.listeners.filter(p => p.name.toLocaleLowerCase().includes(q))
-      write('panel-title','听众 · '+rows.length)
-      put('results', rows.length ? '<div class="directory">'+rows.slice(0,limit).map(tile).join('')+'</div>'+(rows.length>limit ? button('more','显示更多','all') : '') : '<p>没有找到听众。</p>')
+      write('panel-title',t('listeners')+' · '+rows.length)
+      put('results', rows.length ? '<div class="directory">'+rows.slice(0,limit).map(tile).join('')+'</div>'+(rows.length>limit ? button('more',t('more'),'all') : '') : '<p>' + t('noResults') + '</p>')
       return
     }
   }
@@ -194,16 +213,16 @@ export function render(next) {
   filters = {stage,listeners,hands}
 
   document.title = title+' · Earshot'
-  put('top',button('share',icon('share',18)+'<span>分享房间</span>','share','','分享房间')+
-    (myself ? button('profile',face(myself.avatar),'myself',me,'我的名片') : ''))
-  write('status',status)
+  put('top',button('share',icon('share',18)+'<span>'+t('share')+'</span>','share','',t('share'))+
+    (myself ? button('profile',face(myself.avatar),'myself',me,t('myProfile')) : ''))
+  write('status',t(status))
   el('status').parentElement.classList.toggle('offline',!online)
-  write('connection','直连 '+connections+' 人')
+  write('connection',connectionsLabel(connections))
   write('room-title',title)
   el('invitation').hidden = !(invited && listener)
   write('seats',stage.length+' / 10')
   const talking = stage.filter(p=>p.speaking && !p.muted).map(p=>p.name)
-  put('speaking',talking.length ? icon('audio',17)+'<span>'+escape(talking.join('、'))+' 正在说话</span>' : '')
+  put('speaking',talking.length ? icon('audio',17)+'<span>'+escape(speakingLabel(talking))+'</span>' : '')
   put('stage',stage.map(tile).join(''))
   write('count',listeners.length.toLocaleString())
   el('find').hidden = listeners.length === 0
@@ -211,14 +230,14 @@ export function render(next) {
   put('listeners',listeners.slice(0,16).map(tile).join(''))
   el('all').hidden = listeners.length <= 16
   put('audio-status',button('network',icon(listener?'headphones':muted?'mute':'mic')+
-    (listener ? (state.relay?'允许转发':'收听设置') : muted?'麦克风已关闭':'麦克风已打开'),'audio-control','','连接与播放'))
+    (listener ? (state.relay?t('relaying'):t('settings')) : muted?t('micOff'):t('micOn')),'audio-control','',t('network')))
   let tools = ''
   if (myself) {
     tools += listener
-      ? button('raise',icon(raised?'check':'hand')+(raised?'取消举手':'举手发言'),'btn '+(raised?'soft':'primary'))
-      : button('mic',icon(muted?'mute':'mic')+(muted?'打开麦克风':'静音'),'btn '+(muted?'primary':'soft'))
-    if (canManage) tools += button('hands',icon('hand')+'举手申请 <strong>'+hands.length+'</strong>','btn outline')
-    else if (!listener) tools += button('leave','回到听众席')
+      ? button('raise',icon(raised?'check':'hand')+(raised?t('lower'):t('raise')),'btn '+(raised?'soft':'primary'))
+      : button('mic',icon(muted?'mute':'mic')+(muted?t('unmute'):t('mute')),'btn '+(muted?'primary':'soft'))
+    if (canManage) tools += button('hands',icon('hand')+t('hands')+' <strong>'+hands.length+'</strong>','btn outline')
+    else if (!listener) tools += button('leave',t('stepDown'))
   }
   put('tools',tools)
   updatePanel()
@@ -226,6 +245,16 @@ export function render(next) {
 
 export function setup(send) {
   dispatch = send
+  localize()
+  el('language').addEventListener('change', e => {
+    setLanguage(e.target.value)
+    localize()
+    if (state) render(state)
+    else drawWelcome()
+  })
+  el('entry').addEventListener('invalid',e => {
+    if (e.target.validity.valueMissing) e.target.setCustomValidity(t('required'))
+  },true)
   panel.addEventListener('cancel', () => { view = null })
   panel.addEventListener('click', e => {
     if (e.target !== panel) return
@@ -240,7 +269,7 @@ export function setup(send) {
     e.preventDefault()
     for (const input of [el('name'),el('topic')]) {
       if (!input.disabled && !input.value.trim()) {
-        input.setCustomValidity('请填写内容')
+        input.setCustomValidity(t('required'))
         input.reportValidity()
         return
       }

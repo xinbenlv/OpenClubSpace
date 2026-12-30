@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs'
 import { setup, welcome, render, toast } from './ui.mjs'
 import { createIdentity, createControl } from './control.mjs'
 import { issue, validate, extend, branch } from './ticket.mjs'
@@ -18,7 +19,7 @@ async function readLink() {
     const ticket=JSON.parse(new TextDecoder().decode(bytes))
     if (await validate(ticket)) return ticket
   } catch {}
-  throw Error('邀请链接不完整或签名无效，请朋友重新分享。')
+  throw Error('badLink')
 }
 
 function read(key,otherwise) {
@@ -46,7 +47,7 @@ async function identity() {
       }
     })
   } catch {
-    toast('浏览器无法保存身份。刷新页面将失去当前身份。')
+    toast('noStorage')
     return fresh
   }
 }
@@ -69,7 +70,7 @@ async function enter({name,title,avatar}) {
   let audio
   try {
     if(!window.isSecureContext || !window.RTCPeerConnection || !crypto.subtle)
-      throw Error('请用新版 Safari、Chrome 或 Firefox 打开 HTTPS 链接。')
+      throw Error('unsupported')
     audio=createAudio()
     const me=await identity()
     const ticket=invite||await issue(me,title)
@@ -79,7 +80,7 @@ async function enter({name,title,avatar}) {
     current=await join(me,ticket,audio,name,avatar)
   } catch(e) {
     audio?.close()
-    entry(e.message.startsWith('请')?e.message:'无法进入房间，请用新版浏览器重试。')
+    entry(['unsupported','invalidTitle'].includes(e.message)?e.message:'joinFailed')
   }
 }
 async function join(me,ticket,audio,name,avatar) {
@@ -105,10 +106,10 @@ async function join(me,ticket,audio,name,avatar) {
         await navigator.share({title:'Earshot · '+title,url:link})
       } else {
         await navigator.clipboard.writeText(link)
-        toast('邀请链接已复制，请私发给朋友。')
+        toast('copied')
       }
     } catch(e) {
-      if (e.name!=='AbortError') window.prompt('复制邀请链接，私发给朋友',link)
+      if (e.name!=='AbortError') window.prompt(t('copyLink'),link)
     }
   }
   const send=(id,data,voice)=>transport.send(id,data,voice)
@@ -126,7 +127,7 @@ async function join(me,ticket,audio,name,avatar) {
   }
   function ready(id,branch) {
     if (closed) return
-    people.set(id,{name:'正在连接',avatar:8,muted:true,branch})
+    people.set(id,{name:null,avatar:8,muted:true,branch})
     logTo(id)
     route()
     update()
@@ -145,7 +146,7 @@ async function join(me,ticket,audio,name,avatar) {
     if (m.kind==='profile' && typeof m.name==='string' && m.name.length<=16 &&
         Number.isInteger(m.avatar) && m.avatar>=0 && m.avatar<28) {
       const follows=Array.isArray(m.follows) ? m.follows.slice(0,16).filter(x=>typeof x==='string'&&x.length===87) : []
-      Object.assign(p,{name:m.name.replace(/[\p{Cc}\p{Cf}]/gu,'').trim()||'听众',avatar:m.avatar,
+      Object.assign(p,{name:m.name.replace(/[\p{Cc}\p{Cf}]/gu,'').trim(),avatar:m.avatar,
         muted:m.muted!==false,raised:m.raised===true,relay:m.relay===true,follows})
       route()
     } else if (m.kind==='roles' && Array.isArray(m.events) && m.events.length<=16) {
@@ -176,12 +177,12 @@ async function join(me,ticket,audio,name,avatar) {
       mic=track
       mine.muted=false
       audio.input(self,mic,true)
-      mic.onended=()=>{if (track===mic) {mute();route();update();toast('麦克风已断开。')}}
+      mic.onended=()=>{if (track===mic) {mute();route();update();toast('micLost')}}
       route()
       update()
     } catch {
       mute()
-      toast('无法打开麦克风。请检查浏览器权限和输入设备后重试。')
+      toast('micUnavailable')
     } finally {requesting=false}
   }
   function route() {
@@ -224,16 +225,16 @@ async function join(me,ticket,audio,name,avatar) {
     const ids=[...people.keys()].sort((a,b)=>group(a)-group(b) || rank(a)-rank(b) || roster.indexOf(a)-roster.indexOf(b))
     const list=ids.map(id=>{
       const p=people.get(id), role=['owner','cohost','speaker','listener'][group(id)]
-      return {...p,id,role,raised:role==='listener'&&p.raised,following:following.has(id),
+      return {...p,id,role,name:p.name===null?t('connecting'):p.name||t('listener'),raised:role==='listener'&&p.raised,following:following.has(id),
         invited:invites.includes(id),speaking:role!=='listener'&&(audio.speaking(id)||p.activeUntil>Date.now()),
         connected:true,score:mix.value(id)}
     })
     const missing=roster.length-(people.size-1)
     const relayed=!!mixer && !people.has(mixer) && mix.recent()
-    const status=relayed?'正在通过听众转发收听':!online?'正在连接信令':missing>0 ?
-      (Date.now()-syncedAt>12000?'部分直连失败 · 可尝试切换网络':'正在连接朋友') :
-      !mixer?'等候主持人加入':!host?'主持人暂离 · 暂停上台':
-      !active&&!mix.recent()&&Date.now()-since>3500?'正在等待音频':'房间进行中'
+    const status=relayed?'indirect':!online?'signaling':missing>0 ?
+      (Date.now()-syncedAt>12000?'partial':'connectingPeers') :
+      !mixer?'waitingHost':!host?'hostAway':
+      !active&&!mix.recent()&&Date.now()-since>3500?'waitingAudio':'live'
     render({people:list,me:self,owner,host,mixer,title,status,online,invited:invites.includes(self)&&!!host,
       canManage,muted:!mic,raised:mine.raised,relay:mine.relay,connections:people.size-1,
       seats:info.stage.length})
@@ -248,7 +249,7 @@ async function join(me,ticket,audio,name,avatar) {
         return quit()
       case 'mic': return microphone()
       case 'share': return share()
-      case 'resume': audio.resume();toast('已请求恢复播放。');return
+      case 'resume': audio.resume();toast('resuming');return
       case 'raise': mine.raised=!mine.raised; break
       case 'relay': mine.relay=!mine.relay; break
       case 'follow':
@@ -257,13 +258,13 @@ async function join(me,ticket,audio,name,avatar) {
         save('following',[...following])
         break
       default: {
-        if(action==='accept' && !info.host) return toast('主持人已离线，请等候主持人回来。')
+        if(action==='accept' && !info.host) return toast('hostOffline')
         const e=await roles.act(action,id)
         save(cache,roles.snapshot())
         all({kind:'roles',events:[e]})
         if (['accept','decline'].includes(action)) mine.raised=false
-        if (action==='accept') toast('已上台。准备好后请打开麦克风。')
-        if (action==='invite') toast('已发送上台邀请。')
+        if (action==='accept') toast('onStage')
+        if (action==='invite') toast('inviteSent')
       }
     }
     route()
@@ -296,7 +297,7 @@ async function join(me,ticket,audio,name,avatar) {
 
 setup((action,payload)=>{
   const work=action==='enter'?enter(payload):current?.dispatch(action,payload)
-  work?.catch(()=>toast('房间状态已变化，请检查权限或剩余麦位后重试。'))
+  work?.catch(()=>toast('changed'))
 })
 window.addEventListener('pagehide',()=>{current?.dispose();current=null})
 window.addEventListener('pageshow',e=>{if (e.persisted) entry()})

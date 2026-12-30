@@ -168,7 +168,7 @@ export function mesh({ticket, me, ready, dropped, message, track, status, fatal}
     }
     s.onclose = e => {
       if (stopped || ws!==s) return
-      if (e.code===4001 || e.code===4002) return fatal(e.code===4001?'同一身份已在另一个页面加入。':'房间人数已达 16 人。')
+      if (e.code===4001 || e.code===4002) return fatal(e.code===4001?'duplicate':'roomFull')
       online=false
       status(false,[...members])
       reconnect=setTimeout(connect,delay+Math.random()*400)

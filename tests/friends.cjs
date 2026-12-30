@@ -139,7 +139,7 @@ async function main() {
   try {
     const pages = await Promise.all(Array.from({length:crowded?11:4},async (_,i) => {
       const viewport = i === 2 ? {width:390,height:844} : {width:1360,height:920}
-      const context = await browser.newContext({viewport, permissions:['microphone']})
+      const context = await browser.newContext({viewport, locale:'zh-CN', permissions:['microphone']})
       await context.addInitScript(observe)
       const page = await context.newPage()
       page.setDefaultTimeout(timeout)

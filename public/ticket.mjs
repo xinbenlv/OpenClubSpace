@@ -15,7 +15,7 @@ async function digest(text) {
 }
 
 export async function issue(me, title) {
-  if (!validTitle(title)) throw Error('请输入 1 至 40 个字符的房间标题')
+  if (!validTitle(title)) throw Error('invalidTitle')
   const owner = me.id, n = nonce(), text = root(owner, title, n)
   const room = await digest(text), s = await sign(me, text)
   if (!await verify(owner, text, s)) throw Error('房主身份不匹配')
