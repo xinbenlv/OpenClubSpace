@@ -1,5 +1,7 @@
 # Earshot
 
+Earshot is a browser-based voice chat app with an open lounge and invite-only rooms. Speakers exchange audio over WebRTC. A small Bun server serves the app and handles signaling.
+
 [打开好友试用版](https://earshot-production-0b18767f.up.railway.app/) · [初版视觉稿](Earshot.html) · [离线仿真](lab/README.md)
 
 ## 和朋友试一次语音房
@@ -47,3 +49,9 @@ node tests/friends.cjs http://127.0.0.1:36789 hot
 ```
 
 浏览器测试需已安装 Playwright 与 Chromium，也可用 PLAYWRIGHT_PATH 指向安装目录。测试使用合成麦克风。默认四个浏览器会话，indirect 隔断听众与房主的直接协商，full 在十人同时开麦之后让九人静音，再接入一名听众。hot 在全部十路麦克风开启时接入听众，对本机资源要求高。仿真与网页版的编码和转发策略不同，不能混用结果。
+
+## 开源许可 / License
+
+使用者可以任选 [MIT 许可证](LICENSE-MIT) 或 [Apache 许可证 2.0](LICENSE-APACHE)。[许可声明](LICENSE)采用 SPDX 表达式 `MIT OR Apache-2.0`。
+
+Earshot is dual-licensed under the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
