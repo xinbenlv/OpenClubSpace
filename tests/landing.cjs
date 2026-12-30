@@ -72,9 +72,20 @@ async function main() {
     page.on('pageerror', () => errors++)
     page.on('websocket', () => errors++)
     step = 'open landing page'
-    const response = await page.goto(landing.href)
+    // The first language change can arrive before the deferred module executes.
+    let release
+    const pending = new Promise(resolve => { release=resolve })
+    await page.route('**/project.mjs', async route => {
+      await pending
+      await route.continue()
+    }, {times:1})
+    const response = await page.goto(landing.href,{waitUntil:'commit'})
     assert(response?.ok())
-    await page.locator('select#language').waitFor()
+    const picker = page.locator('select#language')
+    await picker.waitFor()
+    assert(await picker.isDisabled())
+    release()
+    await page.locator('#language:enabled').waitFor()
     for (const [size, width, height] of [['desktop',1440,960], ['mobile',390,844], ['small',320,690]]) {
       await page.setViewportSize({width,height})
       for (const lang of ['en','zh']) {
