@@ -1,4 +1,4 @@
-"""Earshot 连接性灵敏度仿真，纯离线。所有分布均为人为设置的试验参数。"""
+"""OpenClubSpace 连接性灵敏度仿真，纯离线。所有分布均为人为设置的试验参数。"""
 import csv
 import random
 from itertools import combinations

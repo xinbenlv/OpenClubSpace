@@ -1,6 +1,6 @@
 import { duration } from './diagnostics.mjs'
 import { language, setLanguage, t, connectionsLabel, speakingLabel } from './i18n.mjs'
-// Earshot presentation. Room authority and WebRTC state live in app.mjs.
+// OpenClubSpace presentation. Room authority and WebRTC state live in app.mjs.
 const el = id => document.getElementById(id)
 const panel = el('panel')
 // Reuse a single inline symbol sheet so activity changes never blank avatars.
@@ -96,7 +96,7 @@ export function welcome({invite,publicRoom,title,name,avatar:picture,error}) {
 
 // Keep the draft, selected avatar and submit state when switching languages.
 function drawWelcome() {
-  document.title = 'Earshot · '+t('home')
+  document.title = 'OpenClubSpace · '+t('home')
   put('top',button('help',icon('link',17)+'<span>'+t('help')+'</span>','help','',t('help')))
   write('eyebrow',t(isInvite ? 'invitation' : 'home'))
   write('headline',isInvite ? el('topic').value || t('invited') : t('welcome'))
@@ -295,7 +295,7 @@ export function render(next) {
   filters = {stage,listeners,hands}
 
   const roomTitle=state.publicRoom?t('lobby'):title
-  document.title = roomTitle+' · Earshot'
+  document.title = roomTitle+' · OpenClubSpace'
   el('room').classList.toggle('lobby',state.publicRoom)
   el('listeners').closest('aside').hidden=state.publicRoom
   put('top',button('share',icon('share',18)+'<span>'+t('share')+'</span>','share','',t('share'))+

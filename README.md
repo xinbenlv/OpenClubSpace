@@ -1,8 +1,10 @@
-# Earshot
+# OpenClubSpace
 
-Earshot is a browser-based voice chat app with an open lounge and invite-only rooms. Speakers exchange audio over WebRTC. A small Bun server serves the app and handles signaling.
+OpenClubSpace is a browser-based voice chat app with an open lounge and invite-only rooms. Speakers exchange audio over WebRTC. A small Bun server serves the app and handles signaling.
 
-[打开好友试用版](https://earshot-production-0b18767f.up.railway.app/) · [初版视觉稿](Earshot.html) · [离线仿真](lab/README.md)
+Run `bun server.mjs` and open [localhost](http://127.0.0.1:36789). The [public lounge](https://earshot-production-0b18767f.up.railway.app/#lobby) has ten seats and no host.
+
+[打开好友试用版](https://earshot-production-0b18767f.up.railway.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
 
 ## 和朋友试一次语音房
 
@@ -54,4 +56,4 @@ node tests/friends.cjs http://127.0.0.1:36789 hot
 
 使用者可以任选 [MIT 许可证](LICENSE-MIT) 或 [Apache 许可证 2.0](LICENSE-APACHE)。[许可声明](LICENSE)采用 SPDX 表达式 `MIT OR Apache-2.0`。
 
-Earshot is dual-licensed under the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+OpenClubSpace is dual-licensed under the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.

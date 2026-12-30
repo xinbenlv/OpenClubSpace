@@ -113,7 +113,7 @@ async function join(me,ticket,audio,name,avatar) {
     if (shareUrl) { shareUrl=null;prepare() }
     try {
       if (navigator.share && matchMedia('(pointer:coarse)').matches) {
-        await navigator.share({title:'Earshot · '+(publicRoom?t('lobby'):title),url:link})
+        await navigator.share({title:'OpenClubSpace · '+(publicRoom?t('lobby'):title),url:link})
       } else {
         await navigator.clipboard.writeText(link)
         toast('copied')

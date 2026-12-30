@@ -1,4 +1,4 @@
-// Earshot 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
+// OpenClubSpace 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
 import { lobby, lobbyLimit } from './public/lobby.mjs'
 import { verify } from './public/control.mjs'
 

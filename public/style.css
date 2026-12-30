@@ -1,4 +1,4 @@
-/* Earshot · A paper-white room with one coral accent. */
+/* OpenClubSpace · A paper-white room with one coral accent. */
 :root{--paper:#faf9f5;--ink:#242421;--quiet:#696961;--line:#deded6;--red:#e64d2c;--accent:#b6381e;--foot:84px;--safe:env(safe-area-inset-bottom,0px);color:var(--ink);background:var(--paper);font:15px/1.5 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -15,8 +15,8 @@ header{border-bottom:1px solid var(--line)}
 header .wide,.right,.rhead,.intro,.meta,.meta b,.tools,.status,.anon,.request,.speaking,.logo,#invitation{display:flex;align-items:center}
 header .wide,.rhead,.intro,#invitation{justify-content:space-between}
 header .wide{height:78px}
-.logo{font:bold 32px/1 Georgia,serif;letter-spacing:-2px;gap:6px}
-.logo svg{color:var(--red);transform:translateY(2px)}
+.logo{font:bold 30px/1 Georgia,serif;letter-spacing:-.055em;gap:7px;white-space:nowrap}
+.logo svg{color:var(--red);width:1.13em;height:1.02em;flex:none}
 .right{gap:26px}
 .share,.help{font-weight:550;font-size:14px;min-height:44px}
 .help{color:var(--quiet)}
@@ -144,7 +144,7 @@ dialog .hint{font-size:13px;margin-top:18px}
 }
 @media(max-width:620px){
  :root{--foot:70px}
- .wide{width:89.5vw}.right{gap:18px}.logo{font-size:26px;gap:5px;letter-spacing:-1.4px}.logo svg{width:29px}
+ .wide{width:89.5vw}.right{gap:18px}.logo{font-size:clamp(18px,5.6vw,25px);gap:5px}
  header .wide{height:60px}.myself{width:31px}.share span{display:none}.help{font-size:13px}
  .intro{padding:22px 0 20px;position:relative}.intro .wave{position:absolute;right:0;top:13px;width:28%;max-width:145px}
  h1{font-size:clamp(25px,7.35vw,34px);margin:14px 0 0;letter-spacing:-.035em}
@@ -197,9 +197,16 @@ html[lang=en] h1{font-family:Georgia,"Songti SC",serif}
 }
 @media(max-width:365px){
   .actions,#top{gap:8px}
-  .logo{font-size:23px}
-  .logo svg{width:25px}
   html[lang=en] .tools:has(.outline) .btn{padding-inline:8px}
+}
+
+/* On small screens the globe opens the same native language picker. */
+@media(max-width:440px){
+  .actions:has(.share) .language{width:32px;justify-content:center}
+  .actions:has(.share) .language #language{width:100%;opacity:0;padding:0}
+  .actions:has(.share) .language svg:first-child{left:8px}
+  .actions:has(.share) .language svg:last-child{display:none}
+  .actions:has(.share) .language:focus-within{outline:3px solid #23658b;border-radius:8px}
 }
 
 /* The shared lounge needs neither a topic nor an invitation. */
