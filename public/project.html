@@ -10,7 +10,11 @@
   <header>
     <div class="wide">
       <span class="logo"><svg aria-hidden="true" viewBox="0 0 38 34" width="37" height="34"><g transform="translate(5 0) skewX(-13)" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M4 16v6M11 10v17M18 4v26M25 7v15M32 11v5"/></g></svg>OpenClubSpace</span>
-      <div class="right actions">
+      <nav class="right actions">
+        <a class="resources" href="{{resourcesPath}}" data-zh="资料库">Resources</a>
+        <a class="source" href="https://github.com/xinbenlv/OpenClubSpace">GitHub
+          <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+        </a>
         <label class="language">
           <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
           <select id="language" aria-label="{{picker}}" disabled>
@@ -18,62 +22,106 @@
           </select>
           <svg class="i" aria-hidden="true" width="13" height="13"><use href="/art.svg#idown"/></svg>
         </label>
-        <a class="source" href="https://github.com/xinbenlv/OpenClubSpace">GitHub
-          <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
-        </a>
-      </div>
+      </nav>
     </div>
   </header>
-  <main class="wide">
-    <section class="hero">
+
+  <main>
+    <section class="hero wide">
       <div class="lead">
-        <p class="kicker"><svg class="i" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M5 9c0 6 7 1 7 7.5M19 9c0 6-7 1-7 7.5"/></svg><span data-zh="开源项目">Open source</span><span aria-hidden="true">/</span><span data-zh="MIT 或 Apache 2.0">MIT or Apache 2.0</span></p>
-        <h1><span data-zh="给你的社区">Voice chat for</span><br><em data-zh="加个语音房。">any community.</em></h1>
-        <p class="intro-copy"><span data-zh="OpenClubSpace 是 ">OpenClubSpace is an open-source alternative to </span><strong><img src="/clubhouse-wave.svg" width="23" height="19" alt="">Clubhouse</strong><span data-zh=" 和 "> and </span><strong aria-label="X Spaces">𝕏 Spaces</strong><span data-zh=" 的开源替代品。接入语音聊天，无需搭建音频服务器。">. Add voice rooms to your app without running an audio server.</span></p>
+        <p class="kicker">
+          <svg class="i" width="19" height="19" aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 8c0 6 6 1 6 8M18 8c0 6-6 1-6 8"/></svg>
+          <span data-zh="开源项目">Open source</span><i></i><span data-zh="MIT 或 Apache 2.0">MIT or Apache 2.0</span>
+        </p>
+        <h1><span data-zh="给你的社区">Voice rooms</span><br><em data-zh="加个语音房">you can fork.</em></h1>
+        <p class="intro-copy"><span data-zh="OpenClubSpace 是 ">OpenClubSpace is an open-source alternative to </span><strong><img src="/clubhouse-wave.svg" width="23" height="19" alt="">Clubhouse</strong><span data-zh=" 和 "> and </span><strong aria-label="X Spaces">𝕏 Spaces</strong><span data-zh=" 的开源替代品。浏览器之间直接传送语音，无需音频服务器。">. Audio travels directly between browsers. No media server needed.</span></p>
         <div class="hero-links">
           <a id="start-app" href="https://openclubspace.app/"><span data-zh="启动应用">Start app</span><svg class="i" aria-hidden="true" width="22" height="22"><use href="/art.svg#iarrow"/></svg></a>
-          <a class="read" href="{{articlePath}}"><span data-zh="详解 WebRTC 架构">WebRTC deep dive</span><svg class="i" aria-hidden="true" width="18" height="18"><use href="/art.svg#iarrow"/></svg></a>
+          <a class="fork" href="https://github.com/xinbenlv/OpenClubSpace"><svg class="i" width="21" height="21" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg><span data-zh="查看源码">View source</span></a>
         </div>
       </div>
-      <svg class="ensemble" viewBox="0 0 540 428" fill="none" aria-hidden="true">
+      <!-- mascot -->
+      <svg class="ensemble" viewBox="0 0 640 530" fill="none" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
         <defs>
-          <clipPath id="listener"><circle cx="142" cy="130" r="108"/></clipPath>
-          <clipPath id="speaker"><path d="M180 412v-98a99 99 0 0 1 198 0v98Z"/></clipPath>
-          <clipPath id="guest"><circle cx="445" cy="234" r="83"/></clipPath>
+          <path id="shine" d="M0-31Q3-3 25 0 3 3 0 31-3 3-25 0-3-3 0-31"/>
+          <g id="cans" stroke="#14142b" stroke-width="6">
+            <path fill="currentColor" d="M-135-31C-152-223 121-220 137-43L118-31C108-199-127-193-115-23Z"/>
+            <path fill="currentColor" d="M-118-66C-174-72-170 66-118 58L-99 56-102-65Z"/>
+            <rect x="-128" y="-68" width="49" height="128" rx="24" fill="currentColor"/>
+            <path d="M-143-29Q-148-12-146 4M-111-54Q-101-60-94-51" stroke="white" stroke-width="5"/>
+          </g>
         </defs>
-        <g clip-path="url(#listener)">
-          <use href="/art.svg#a1" x="34" y="22" width="216" height="216" transform="translate(284 0) scale(-1 1)"/>
+        <path stroke="#b6abff" stroke-width="5" d="M110 273C28 338 63 453 175 460S314 374 253 386C193 398 243 502 370 487"/>
+        <path stroke="#d9ff52" stroke-width="5" d="M551 352C650 411 590 541 472 498"/>
+        <g transform="translate(422 494) rotate(6)" stroke-width="7">
+          <path stroke="#b6abff" d="M-39-3v6m13-13v20m13-26v32"/>
+          <path stroke="#f5f4ff" d="M0-6V6"/>
+          <path stroke="#d9ff52" d="M13-13v26m13-22v18m13-12v6"/>
         </g>
-        <g clip-path="url(#speaker)"><use href="/art.svg#a3" x="180" y="215" width="198" height="198"/></g>
-        <g clip-path="url(#guest)"><use href="/art.svg#a10" x="362" y="151" width="166" height="166"/></g>
-        <g transform="rotate(-6 365 91)">
-          <path fill="#e64d2c" d="M307 23h110a66 66 0 0 1 0 132h-83l-61 36 11-40a66 66 0 0 1 23-128Z"/>
-          <g class="levels" stroke="#fffaf1" stroke-linecap="round" stroke-width="10">
-            <path d="M284 85v8M323 66v46M362 76v26M401 61v56M440 85v8"/>
-            <path d="M303.5 77v24M342.5 51v76M381.5 68v42M420.5 77v24"/>
+        <use href="#shine" fill="#ff829f" transform="translate(367 54) rotate(13) scale(.97)"/>
+        <use href="#shine" fill="#f5f4ff" transform="translate(335 84) scale(.46)"/>
+        <use href="#shine" fill="#d9ff52" transform="translate(138 416) rotate(-10) scale(.84)"/>
+        <use href="#shine" fill="#f5f4ff" transform="translate(200 493) scale(.5)"/>
+        <g transform="translate(187 193) rotate(-17)">
+          <g class="sun">
+            <rect x="100" y="-48" width="59" height="95" rx="31" fill="#b6abff" stroke="#14142b" stroke-width="6"/>
+            <path fill="#d9ff52" stroke="#14142b" stroke-width="5" d="M158 0 120 21 148 54 106 61 121 102 78 93 79 137 42 115 27 156 0 122-27 156-42 115-79 137-78 93-121 102-106 61-148 54-120 21-158 0-120-21-148-54-106-61-121-102-78-93-79-137-42-115-27-156 0-122 27-156 42-115 79-137 78-93 121-102 106-61 132-50 120-21Z"/>
+            <use href="#cans" color="#b6abff"/>
+            <g transform="translate(13 8)" stroke="#14142b">
+              <path d="M-48-10Q-33-51-14-12M25-12Q40-53 58-15" stroke-width="10"/>
+              <path d="M-48 19Q10 46 71 8C66 87-23 105-48 19Z" fill="#14142b" stroke-width="8"/>
+              <path d="M-22 53Q7 41 19 60Q35 45 51 51Q16 95-22 53Z" fill="#ff829f" stroke-width="3"/>
+              <path stroke-width="6" d="m-67 2 13-4m112-10 10-5"/>
+            </g>
           </g>
         </g>
-        <g transform="rotate(8 93 304)">
-          <path fill="#ffc448" d="M64 250h47a52 52 0 0 1 22 99l6 30-43-25H64a52 52 0 0 1 0-104Z"/>
-          <g fill="#22231f"><circle cx="56" cy="302" r="9"/><circle cx="87" cy="302" r="9"/><circle cx="118" cy="302" r="9"/></g>
+        <g transform="translate(455 337) rotate(16)">
+          <g class="cloud">
+            <rect x="-153" y="-70" width="62" height="112" rx="31" fill="#d9ff52" stroke="#14142b" stroke-width="6"/>
+            <path fill="#ff829f" stroke="#14142b" stroke-width="6" d="M0-121C31-159 81-146 84-99 125-117 151-62 128-25 172-9 165 53 112 59 135 106 80 148 42 113 26 165-43 161-53 111-94 148-151 96-118 52-173 43-172-26-124-37-160-82-110-137-68-100-72-139-24-158 0-121Z"/>
+            <use href="#cans" color="#d9ff52" transform="scale(-1 1)"/>
+            <g transform="translate(-22 0)">
+              <g class="eyes" stroke="#14142b" stroke-width="5" fill="#f5f4ff">
+                <ellipse cx="-31" cy="-29" rx="26" ry="43"/><ellipse cx="24" cy="-29" rx="26" ry="43"/>
+                <g fill="#14142b" stroke="none"><ellipse cx="-40" cy="-33" rx="16" ry="26"/><ellipse cx="15" cy="-33" rx="16" ry="26"/></g>
+              </g>
+              <ellipse cx="-10" cy="52" rx="25" ry="32" fill="#14142b"/>
+              <path d="M-29 61Q-6 47 8 67Q-10 93-29 61Z" fill="#b6abff"/>
+              <path d="m45 22-5 14m20-16-5 14m-121-16-5 14m20-12-5 14" stroke="#14142b" stroke-width="5"/>
+            </g>
+          </g>
         </g>
-        <path d="m53 52-16-21m7 39L15 60m60-21L69 12m421 23 14-15m-6 35 27-9" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-        <path d="M412 380q25-6 22-32t13 8 21-5 11 1 25-3" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-        <path d="M412 397q30-1 59-15" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+        <g transform="translate(466 111) rotate(-14)" stroke="#b6abff" stroke-width="11">
+          <path class="beats" d="M-76 0h1m37-32v64M0-51V51M38-23v46M76 0h1"/>
+          <path class="beats" d="M-57-14v28M-19-21v42M19-32v64M57-10v20"/>
+        </g>
+        <g stroke="#f5f4ff" stroke-width="7">
+          <path d="m65 60-17-25m-6 45-30-8M558 164l27-16m-5 43 36-4M261 345l14-20m0 37 19-8m-50-13-2-10"/>
+        </g>
       </svg>
+      <!-- /mascot -->
     </section>
-    <div class="highlights">
+
+    <a class="read" href="{{articlePath}}">
+      <div class="wide">
+        <span class="kicker"><svg class="i" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg><span data-zh="技术文章">WebRTC deep dive</span></span>
+        <h2><span data-zh="十个人连麦，">Ten people talking.</span><span data-zh="一万人怎么听？"> Can 10,000 listen?</span></h2>
+        <svg class="i" width="39" height="39" aria-hidden="true"><use href="/art.svg#iarrow"/></svg>
+      </div>
+    </a>
+
+    <div class="highlights wide">
       <section>
-        <h2><svg class="i" width="24" height="24" aria-hidden="true"><use href="/art.svg#ilink"/></svg><b data-zh="分享链接，直接开聊">Share a room link</b></h2>
-        <p data-zh="我们提供网站和连接服务。把邀请链接发给朋友，大家用浏览器就能加入，无需下载或注册。">We host the app. Share an invite link and friends can join from a browser. No downloads, accounts or infrastructure to manage.</p>
+        <h2 data-zh="用链接邀请朋友">Bring friends in</h2>
+        <p data-zh="打开语音房，把邀请链接发给朋友。大家用浏览器点开就能听，无需安装或注册。">Start a room and share the link. Friends can listen from a browser without installing an app or creating an account.</p>
       </section>
       <section>
-        <h2><svg class="i" width="24" height="24" aria-hidden="true"><use href="/art.svg#iaudio"/></svg><b data-zh="语音无需服务器">Fully serverless audio</b></h2>
-        <p data-zh="浏览器通过 WebRTC 互传语音并完成混音。小型 Bun 服务只提供网页和连接信令，不接收语音。">Browsers send and mix audio over WebRTC. A small Bun service hosts the site and handles signaling. It never receives audio.</p>
+        <h2 data-zh="浏览器负责混音">Keep audio peer-to-peer</h2>
+        <p data-zh="浏览器通过 WebRTC 互传语音并完成混音。自建时只需要一个小型 Bun 服务提供网页和连接信令。">Browsers send and mix all audio over WebRTC. To self-host, run a small Bun service for the site and signaling.</p>
       </section>
       <section>
-        <h2><svg class="i" width="24" height="24" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg><b data-zh="接入自己的应用">Fork and integrate</b></h2>
-        <p data-zh="欢迎在 GitHub 上 Fork 项目，把语音房接入论坛或群聊。克隆后运行一条命令就能启动。">Fork OpenClubSpace on GitHub to bring voice chat to your forum or group chat. Run the cloned project locally with one command.</p>
+        <h2 data-zh="接入自己的社区">Build it into your community</h2>
+        <p data-zh="在 GitHub 上 Fork 项目，克隆到本地，运行下方命令。你可以改造界面和邀请流程，在论坛或群聊里添加语音房链接。">Fork the repo, clone it and run the command below. Adapt the invite flow and link to voice rooms from your forum or chat.</p>
         <code dir="ltr">bun server.mjs</code>
       </section>
     </div>
@@ -81,7 +129,9 @@
   <div class="credits wide" role="contentinfo">
     <span>© 2026 OpenClubSpace</span>
     <a href="{{otherPath}}" hreflang="{{otherLang}}" lang="{{otherLang}}">{{otherLabel}}</a>
-    <a href="https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE" data-zh="开源许可任选 MIT 或 Apache 2.0">Licensed under MIT or Apache 2.0</a>
+    <a href="{{resourcesPath}}" data-zh="资料库">Resources</a>
+    <a href="https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE-MIT">MIT</a>
+    <a href="https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE-APACHE">Apache 2.0</a>
   </div>
 </body>
 </html>

@@ -1,10 +1,12 @@
 # OpenClubSpace
 
+[资料库](https://openclubspace.org/zh/resources/) · [Resources](https://openclubspace.org/resources/) · [SEO 策略和发布检查](SEO.md) · [Open Graph 分享图](https://openclubspace.org/zh/resources/#open-graph) · [中文技术文章](https://openclubspace.org/zh/how-it-works/) · [WebRTC deep dive](https://openclubspace.org/how-it-works/)
+
 OpenClubSpace is an open-source alternative to Clubhouse and X Spaces. Browsers send and mix voice over WebRTC without an audio server. A small Bun server serves the site and handles signaling. Choose the [MIT or Apache 2.0 license](LICENSE).
 
 Share a room link with your community, or fork this repository and adapt the interface and invite flow. Run `bun server.mjs` and open [localhost](http://127.0.0.1:36789). The [public lounge](https://openclubspace.app/#lobby) has ten seats and no host.
 
-[English](https://openclubspace.org/) · [中文主页](https://openclubspace.org/zh/) · [WebRTC deep dive](https://openclubspace.org/how-it-works/) · [技术原理](https://openclubspace.org/zh/how-it-works/) · [启动应用](https://openclubspace.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
+[English](https://openclubspace.org/) · [中文主页](https://openclubspace.org/zh/) · [启动应用](https://openclubspace.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
 
 ## 和朋友试一次语音房
 
@@ -22,7 +24,7 @@ Share a room link with your community, or fork this repository and adapt the int
 
 ## 查看语音延迟
 
-双方上台并打开「调试」。浅色浮层显示 Ping 和语音延迟。「详情」可查看音频路径、缓冲和丢包。安静一两秒，再轮流说短句。接收方在说话人头像右上角看到延迟，发送方看「对方听到我」。双方自动校时，用各自网页检测到的起音做配对。「预计出声」加上浏览器报告的输出延迟。设备不支持时只显示「到达网页」。数字不含麦克风采集前的延迟。背景声、回声和重叠说话可能影响配对。
+双方上台并打开「调试」。调试浮层显示 Ping 和语音延迟。「详情」可查看音频路径、缓冲和丢包。安静一两秒，再轮流说短句。接收方在说话人头像右上角看到延迟，发送方看「对方听到我」。双方自动校时，用各自网页检测到的起音做配对。「预计出声」加上浏览器报告的输出延迟。设备不支持时只显示「到达网页」。数字不含麦克风采集前的延迟。背景声、回声和重叠说话可能影响配对。
 
 Ping 表示往返时间。路径估算取半程往返加接收缓冲。两者都不会替代头像读数。听众只收到一路混音，调试面板单列混音成包至预计播放的时间。调试通过 WebRTC 交换测时数据。邀请房嘉宾可另选「向房主共享延迟读数」。关闭调试即停止共享。站点不收集读数或录音。
 
@@ -37,7 +39,7 @@ Ping 表示往返时间。路径估算取半程往返加接收缓冲。两者都
 
 Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`，打开 http://127.0.0.1:36789 。部署时设置 PORT，并在外层终止 HTTPS，保留原 Host、Origin 和 WebSocket 升级。使用单副本，Dockerfile 只打包 server.mjs、project-pages.mjs 与 public/。线上 .com 永久跳转到 .org，.app 提供语音应用。
 
-官网在启动时渲染英文 `/` 和中文 `/zh/`。本地用 `/project.html` 和 `/project-zh.html` 预览。更新页面插图或文案后，用 `node tests/share-images.cjs` 重新生成五张 1200 × 630 的分享图。技术文章位于 `/how-it-works/` 和 `/zh/how-it-works/`。容器构建时使用 Bun 合并浏览器入口，独立保留音频工作线程。
+官网在启动时渲染英文 `/` 和中文 `/zh/`。本地用 `/project.html` 和 `/project-zh.html` 预览。更新页面插图或文案后，用 `node tests/share-images.cjs` 重新生成七张 1200 × 630 的分享图。资料库位于 `/resources/` 和 `/zh/resources/`，技术文章位于 `/how-it-works/` 和 `/zh/how-it-works/`。容器构建时使用 Bun 合并浏览器入口，独立保留音频工作线程。
 
 ```sh
 node --test tests/{audio,broadcast,control,diagnostics,rtc-stats,score,ticket}.test.mjs

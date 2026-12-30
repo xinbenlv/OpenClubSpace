@@ -8,13 +8,17 @@ function withArt(html, sheet) {
   const svg = sheet.replace('<svg ', '<svg id="room-art" width="0" height="0" aria-hidden="true" style="position:absolute" ')
   return html.replaceAll('/art.svg#','#').replace(/<body[^>]*>/, body => body + svg)
 }
-export const appPage = withArt(await read('index.html'), art)
 const project = await read('project.html')
+const mascot = project.match(/<!-- mascot -->([\s\S]*?)<!-- \/mascot -->/)?.[1]
+const app = await read('index.html')
+if (!mascot && app.includes('{{mascot}}')) throw new Error('Missing mascot in project.html')
+export const appPage = withArt(app.replace('{{mascot}}', () => mascot), art)
 const subset = new HTMLRewriter().on('symbol', {element(node) {
   if (!project.includes('/art.svg#' + node.getAttribute('id') + '"')) node.remove()
 }})
 const icons = await subset.transform(new Response(art)).text()
 const landing = withArt(project,icons).replace('{{metadata}}',metadata)
+const library = (await read('resources.html')).replace('{{metadata}}',metadata)
 const article = (await read('story.html')).replace('{{metadata}}',metadata)
 const experiment = await read('experiment.html')
 const revision = 'e513b9bd4cf904a95992a99ec9efed79a9bc7692'
@@ -53,26 +57,36 @@ function experimentCopy(zh) {
   }
 }
 
-async function render(zh, story=false) {
+async function render(zh, page='home') {
+  const story = page === 'article'
+  const resources = page === 'resources'
   const lang = zh ? 'zh-CN' : 'en'
   const root = zh ? '/zh/' : '/'
-  const suffix = story ? 'how-it-works/' : ''
+  const suffix = story ? 'how-it-works/' : resources ? 'resources/' : ''
   const url = home + root + suffix
-  const title = story
+  const title = resources
+    ? (zh ? 'OpenClubSpace 资料库｜技术文章、开发文档与分享图'
+          : 'OpenClubSpace resources – Engineering, documentation and Open Graph images')
+    : story
     ? (zh ? '十个人连麦，一万人怎么听？OpenClubSpace 的 WebRTC 中继设计'
           : 'Ten people talking. Can 10,000 listen? WebRTC relays in OpenClubSpace')
     : (zh ? 'OpenClubSpace｜Clubhouse 和 X Spaces 的开源替代品'
           : 'OpenClubSpace – Open-source alternative to Clubhouse and X Spaces')
-  const description = story
+  const description = resources
+    ? (zh ? '阅读 WebRTC 语音房技术文章，查看部署指南、万人仿真数据和 SEO 策略，下载 OpenClubSpace 的中英文分享图。'
+          : 'Read the WebRTC engineering notes, run a voice room locally, reproduce the relay experiments and download OpenClubSpace share images.')
+    : story
     ? (zh ? '台上通过 WebRTC 直连，听众转发混音。看看语音房如何减少延迟，为什么需要备用上游，以及一万名模拟听众的十秒送达率。'
           : 'Explore direct WebRTC audio, browser mixing and volunteer relays. Compare delivery times in a simulation with 10,000 listeners.')
     : (zh ? '为你的社区加个语音房。OpenClubSpace 是 Clubhouse 和 X Spaces 的开源替代品。浏览器通过 WebRTC 直接传送语音，无需搭建音频服务器。欢迎改造，许可任选 MIT 或 Apache 2.0。'
           : 'An open-source alternative to Clubhouse and X Spaces. Add voice rooms to your community with fully serverless WebRTC audio. Choose MIT or Apache 2.0.')
-  const image = home + '/og-' + (story ? 'how-' : '') + (zh ? 'zh.png' : 'en.png')
+  const image = home + '/og-' + (story ? 'how-' : resources ? 'resources-' : '') + (zh ? 'zh.png' : 'en.png')
   const schema = {
-    '@context':'https://schema.org', '@type':story ? 'TechArticle' : 'WebPage',
+    '@context':'https://schema.org', '@type':story ? 'TechArticle' : resources ? 'CollectionPage' : 'WebPage',
     url, name:title, description, inLanguage:lang, image,
-    ...(story ? {
+    ...(resources ? {
+      hasPart:{'@type':'TechArticle', url:home + root + 'how-it-works/', inLanguage:lang}
+    } : story ? {
       headline:title, datePublished:'2026-12-30', mainEntityOfPage:url,
       author:{'@type':'Organization', name:'OpenClubSpace', url:home+'/'}
     } : {mainEntity:{
@@ -86,16 +100,17 @@ async function render(zh, story=false) {
   const copy = {
     title, description, image, lang, url, schema:JSON.stringify(schema).replaceAll('<', '\\u003c'),
     kind:story ? 'article' : 'website', enURL:home+'/'+suffix, zhURL:home+'/zh/'+suffix,
-    imageAlt:story ? title : zh ? 'OpenClubSpace 给你的社区加个语音房' : 'OpenClubSpace open-source voice rooms',
+    imageAlt:story || resources ? title : zh ? 'OpenClubSpace 给你的社区加个语音房' : 'OpenClubSpace open-source voice rooms',
     locale:zh ? 'zh_CN' : 'en_US', alternate:zh ? 'en_US' : 'zh_CN',
     picker:zh ? '语言' : 'Language', selected:zh ? ' selected' : '',
     otherPath:(zh ? '/' : '/zh/')+suffix, otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文',
-    articlePath:root+'how-it-works/', homePath:root,
+    articlePath:root+'how-it-works/', homePath:root, resourcesPath:root+'resources/',
+    resourcesLabel:zh ? '资料库' : 'Resources',
     back:zh ? '项目主页' : 'Project home', start:zh ? '启动应用' : 'Start app',
     sourcesTitle:zh ? '资料与源码' : 'Sources and further reading',
     ...experimentCopy(zh)
   }
-  let template = landing
+  let template = resources ? library : landing
   if (story) {
     const content = await read(zh ? 'story-zh.html' : 'story-en.html')
     template = article.replace('{{story}}',content)
@@ -107,17 +122,19 @@ async function render(zh, story=false) {
     return copy[key].replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
   })
   if (story) return html
-  const page = new HTMLRewriter().on('[data-zh]', {element(node) {
+  const localized = new HTMLRewriter().on('[data-zh]', {element(node) {
     if (zh) node.setInnerContent(node.getAttribute('data-zh'))
     node.removeAttribute('data-zh')
   }})
-  return page.transform(new Response(html)).text()
+  return localized.transform(new Response(html)).text()
 }
 
 // 启动时渲染一次。抓取器不必运行 JavaScript。
 export const projectPages = new Map([
   ['/project.html', await render(false)],
   ['/project-zh.html', await render(true)],
-  ['/how-it-works/', await render(false,true)],
-  ['/zh/how-it-works/', await render(true,true)]
+  ['/how-it-works/', await render(false,'article')],
+  ['/zh/how-it-works/', await render(true,'article')],
+  ['/resources/', await render(false,'resources')],
+  ['/zh/resources/', await render(true,'resources')]
 ])

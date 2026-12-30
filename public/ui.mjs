@@ -328,6 +328,7 @@ export function setup(send) {
     if (state) render(state)
     else drawWelcome()
   })
+  el('language').disabled = false
   el('entry').addEventListener('invalid',e => {
     if (e.target.validity.valueMissing) e.target.setCustomValidity(t('required'))
   },true)

@@ -1,5 +1,5 @@
 // Regenerate the bilingual Open Graph cards offline with Playwright Chromium.
-// Run node tests/share-images.cjs on a machine with Georgia and a CJK serif font.
+// Run node tests/share-images.cjs on a machine with Helvetica and a CJK sans-serif font.
 const assert = require('node:assert/strict')
 const { readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
@@ -8,21 +8,23 @@ const root = join(__dirname, '..', 'public')
 const read = file => readFileSync(join(root, file), 'utf8')
 const viewport = {width:1200, height:630}
 const copy = [
-  ['en', 'en', 'Open-source', 'voice rooms', 'An alternative to Clubhouse and X Spaces'],
+  ['en', 'en', 'Voice rooms', 'you can fork.', 'An alternative to Clubhouse and X Spaces'],
   ['zh', 'zh-CN', '给你的社区', '加个语音房。', 'Clubhouse 和 X Spaces 的开源替代品'],
-  ['app', 'en', 'One click.', 'Let’s talk.', 'No download. No signup. Just a link.'],
-  ['how-en', 'en', 'Ten voices.', '10,000 seats?', 'WebRTC relays in a simulated audience'],
-  ['how-zh', 'zh-CN', '十个人连麦，', '一万人听？', 'WebRTC 语音中继与万人仿真实验']
+  ['app', 'en', 'One link.', 'Let’s talk.', 'No download. No signup. Just a link.'],
+  ['how-en', 'en', 'Ten voices.', '10,000 seats?', 'A WebRTC simulation with 10,000 listeners'],
+  ['how-zh', 'zh-CN', '十个人连麦，', '一万人怎么听？', 'WebRTC 语音中继与万人仿真实验'],
+  ['resources-en', 'en', 'Project', 'resources.', 'Engineering notes, setup and share images'],
+  ['resources-zh', 'zh-CN', '项目', '资料库。', '技术文章、开发文档与分享图']
 ]
 
 const css = `
   .project {display:block;color:var(--ink)}
-  .project .logo {position:absolute;left:64px;top:66px;font-size:44px;gap:10px}
-  .project h1 {position:absolute;left:62px;top:195px;margin:0;font-size:86px;line-height:1.08}
+  .project .logo {position:absolute;left:64px;top:62px;font-size:38px;gap:10px}
+  .project h1 {position:absolute;left:62px;top:195px;margin:0;font-size:86px;letter-spacing:-.038em;line-height:1.03}
   .project h1 span,.project h1 em {display:block;white-space:nowrap}
-  html[lang=zh-CN] .project h1 {top:182px;font-size:86px}
-  .project .subtitle {position:absolute;left:67px;top:479px;font-size:25px;font-weight:550;letter-spacing:-.025em;white-space:nowrap}
-  .project .ensemble {position:absolute;width:554px;right:23px;top:96px}
+  html[lang=zh-CN] .project h1 {top:185px;font-size:78px;line-height:1.22}
+  .project .subtitle {position:absolute;left:67px;top:466px;font-size:22px;color:var(--lilac);font-weight:550;letter-spacing:-.025em;white-space:nowrap}
+  .project .ensemble {position:absolute;width:540px;right:40px;top:89px}
 `
 
 async function generate() {
@@ -55,7 +57,7 @@ async function generate() {
         return ['.logo','h1','.subtitle'].every(selector =>
           document.querySelector(selector).getBoundingClientRect().right < right)
       }, {lang,first,second,subtitle})
-      assert(fits, 'Check fonts or text width for '+lang)
+      assert(fits, 'Check fonts or text width for '+key)
       const png = await page.screenshot({type:'png', animations:'disabled'})
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[viewport.width,viewport.height])
       const name = 'og-'+key+'.png'

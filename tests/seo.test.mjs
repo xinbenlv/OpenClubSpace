@@ -1,5 +1,6 @@
 // 只向回环地址请求网页，检查不执行脚本的抓取器得到的内容。
 import { beforeEach, afterEach, expect, test } from 'bun:test'
+import { brotliDecompressSync } from 'node:zlib'
 import { request } from 'node:http'
 import { startServer } from '../server.mjs'
 
@@ -9,15 +10,15 @@ let server
 beforeEach(() => { server = startServer({ hostname:'127.0.0.1', port:0 }) })
 afterEach(() => { server.stop(true) })
 
-async function get(path, host = 'openclubspace.org') {
+async function get(path, host = 'openclubspace.org', headers = {}) {
   const res = await new Promise((resolve, reject) => {
-    request('http://127.0.0.1:' + server.port + path, { headers:{Host:host} }, resolve)
+    request('http://127.0.0.1:' + server.port + path, { headers:{Host:host, ...headers} }, resolve)
       .on('error', reject).end()
   })
   const chunks = []
   for await (const chunk of res) chunks.push(chunk)
   expect(res.statusCode).toBe(200)
-  return { type:res.headers['content-type'], body:Buffer.concat(chunks) }
+  return { headers:res.headers, type:res.headers['content-type'], body:Buffer.concat(chunks) }
 }
 
 async function page(path, host) {
@@ -85,16 +86,52 @@ test('抓取规则指向包含两种语言的站点地图', async () => {
   const sitemap = await get('/sitemap.xml')
   expect(sitemap.type).toContain('xml')
   const urls = [...sitemap.body.toString().matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map(m => m[1])
-  for (const path of ['/','/zh/','/how-it-works/','/zh/how-it-works/']) expect(urls).toContain(org + path)
+  for (const path of ['/','/zh/','/how-it-works/','/zh/how-it-works/','/resources/','/zh/resources/']) expect(urls).toContain(org + path)
 })
 
 test('应用首页使用免安装语音房分享卡片', async () => {
-  checkCard((await page('/', 'openclubspace.app')).meta, 'app')
+  const host = 'openclubspace.app'
+  const {lang, meta, json, anchors, links} = await page('/', host)
+  expect(lang).toBe('en')
+  checkCard(meta, 'app')
+  expect(links.canonical).toBe(app)
+  expect(JSON.parse(json[0])['@type']).toBe('WebApplication')
+  expect(anchors).toContain(org+'/zh/resources/')
+  expect(anchors).toContain(org+'/resources/')
+  expect(anchors).toContain(org+'/zh/how-it-works/')
+  expect(anchors).toContain(org+'/how-it-works/')
+  expect((await get('/robots.txt',host)).body.toString()).toContain('Sitemap: '+app+'sitemap.xml')
+  expect((await get('/sitemap.xml',host)).body.toString().match(/<loc>.*?<\/loc>/g)).toEqual(['<loc>'+app+'</loc>'])
   const {type} = await get('/og-app.png','openclubspace.app')
   expect(type).toBe('image/png')
 })
 
 for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
+  test('资料库、文章、文档和七张分享图可双向访问 ' + locale, async () => {
+    const path = root+'resources/'
+    const article = root+'how-it-works/'
+    for (const source of [root,article]) expect((await page(source)).anchors).toContain(path)
+    const {links,meta,json,anchors,text} = await page(path)
+    expect(links.canonical).toBe(org+path)
+    expect(links.en).toBe(org+'/resources/')
+    expect(links['zh-Hans']).toBe(org+'/zh/resources/')
+    expect(links['x-default']).toBe(links.en)
+    expect(JSON.parse(json[0])['@type']).toBe('CollectionPage')
+    expect(anchors).toContain(article)
+    expect(anchors).toContain('https://github.com/xinbenlv/OpenClubSpace/blob/main/SEO.md')
+    expect(anchors).toContain(app)
+    expect(text).not.toContain('{{')
+    checkCard(meta, 'resources-'+locale)
+    const gallery = anchors.filter(href => href.endsWith('.png'))
+    expect(new Set(gallery).size).toBe(7)
+    for (const href of gallery) {
+      const url = new URL(href,org)
+      const {type,body} = await get(url.pathname,url.hostname)
+      expect(type).toBe('image/png')
+      expect([body.readUInt32BE(16),body.readUInt32BE(20)]).toEqual([1200,630])
+    }
+  })
+
   test('技术文章、实验数据、引用和语言版本 ' + locale, async () => {
     const path = root + 'how-it-works/'
     expect((await page(root)).anchors).toContain(path)
@@ -116,3 +153,17 @@ for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
     }
   })
 }
+
+test('支持 Brotli 的浏览器和普通抓取器读取相同的静态内容', async () => {
+  for (const [host,path] of [
+    ['openclubspace.org','/zh/'], ['openclubspace.app','/'],
+    ['openclubspace.app','/style.css'], ['openclubspace.app','/app.mjs']
+  ]) {
+    const plain = await get(path,host,{'Accept-Encoding':'gzip, br;q=0'})
+    const compressed = await get(path,host,{'Accept-Encoding':'gzip, br, zstd'})
+    expect(plain.headers['content-encoding']).toBeUndefined()
+    expect(plain.headers.vary).toBe('Accept-Encoding')
+    expect(compressed.headers['content-encoding']).toBe('br')
+    expect(brotliDecompressSync(compressed.body).equals(plain.body)).toBe(true)
+  }
+})

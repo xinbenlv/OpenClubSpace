@@ -1,4 +1,5 @@
 // OpenClubSpace 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
+import { brotliCompressSync } from 'node:zlib'
 import { appPage, projectPages } from './project-pages.mjs'
 import { lobby, lobbyLimit } from './public/lobby.mjs'
 import { verify } from './public/control.mjs'
@@ -40,11 +41,20 @@ function bucket(limit, perSecond) {
   }
 }
 
-async function serve(path, origin, head) {
+// 只预压缩固定的公开页面和首屏资源，通话中的请求不承担压缩开销。
+const compressed = new Map()
+for (const [path,html] of [['/index.html',appPage], ...projectPages])
+  compressed.set(path, brotliCompressSync(html))
+for (const path of ['/style.css','/project.css','/story.css','/app.mjs','/project.mjs','/clubhouse-wave.svg']) {
+  const bytes = await Bun.file(import.meta.dir + '/public' + path).bytes()
+  compressed.set(path, brotliCompressSync(bytes))
+}
+
+async function serve(path, origin, head, encoding) {
   if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
   if (path === '/') path = '/index.html'
   const project = projectPages.get(path)
-  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|og-(?:app|(?:how-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|og-(?:app|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
     return new Response(null, { status: 404 })
   const file = project ?? (path === '/index.html' ? appPage : Bun.file(import.meta.dir + '/public' + path))
   if (typeof file !== 'string' && !(await file.exists())) return new Response(null, { status: 404 })
@@ -52,7 +62,10 @@ async function serve(path, origin, head) {
     png:'image/png', txt:'text/plain', xml:'application/xml' }
   const ext = project ? 'html' : path.split('.').pop()
   const websocket = origin.replace(/^http/, 'ws')
-  return new Response(head ? null : file, { headers: {
+  const br = compressed.has(path) && /(?:^|,)\s*br\s*(?:,|$)/i.test(encoding)
+  return new Response(head ? null : br ? compressed.get(path) : file, { headers: {
+      ...(compressed.has(path) ? {'Vary':'Accept-Encoding'} : {}),
+      ...(br ? {'Content-Encoding':'br'} : {}),
       'Content-Type': type[ext] + (ext === 'png' ? '' : '; charset=utf-8'),
       ...(project ? {'Content-Language':path.startsWith('/zh/') || path === '/project-zh.html' ? 'zh-CN' : 'en'} : {}),
       'Cache-Control': 'no-cache',
@@ -125,6 +138,12 @@ export function startServer({
       const hostname=host.replace(/:\d+$/, '').replace(/\.$/, '')
       if (hostname === 'openclubspace.com')
         return Response.redirect('https://openclubspace.org' + url.pathname + url.search, 308)
+      const projectHost = 'https://openclubspace.org'
+      const guide = /^\/(?:zh\/)?(?:how-it-works|resources)\/?$/.test(url.pathname)
+      if (guide && (!url.pathname.endsWith('/') || (!local && hostname !== 'openclubspace.org'))) {
+        const path = url.pathname.replace(/\/?$/, '/')
+        return Response.redirect((local ? origin : projectHost) + path + url.search, 308)
+      }
       if (hostname === 'openclubspace.org') {
         if (url.pathname === '/signal') return new Response(null, {status:404})
         if (['/project.html','/index.html'].includes(url.pathname))
@@ -133,16 +152,18 @@ export function startServer({
           return Response.redirect('https://openclubspace.org/zh/' + url.search, 308)
         if (url.pathname === '/') url.pathname = '/project.html'
         if (url.pathname === '/zh/') url.pathname = '/project-zh.html'
-      } else if (!local && (url.pathname === '/how-it-works/' || url.pathname === '/zh/how-it-works/')) {
-        return Response.redirect('https://openclubspace.org' + url.pathname + url.search, 308)
-      } else if (url.pathname === '/sitemap.xml') {
-        return new Response(null, {status:404})
-      } else if (url.pathname === '/robots.txt') {
-        return new Response(req.method==='HEAD' ? null : 'User-agent: *\nAllow: /\n', {headers:{'Content-Type':'text/plain; charset=utf-8'}})
+      } else if (!local && ['/project.html','/project-zh.html','/zh','/zh/'].includes(url.pathname)) {
+        return Response.redirect(projectHost + (url.pathname === '/project.html' ? '/' : '/zh/') + url.search, 308)
+      } else if (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt') {
+        const sitemap = url.pathname === '/sitemap.xml'
+        const body = sitemap
+          ? '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://openclubspace.app/</loc></url></urlset>\n'
+          : 'User-agent: *\nAllow: /\nDisallow: /signal\nSitemap: https://openclubspace.app/sitemap.xml\n'
+        return new Response(req.method==='HEAD' ? null : body, {
+          headers:{'Content-Type':(sitemap ? 'application/xml' : 'text/plain') + '; charset=utf-8'}
+        })
       }
-      if (url.pathname.endsWith('/how-it-works') && projectPages.has(url.pathname+'/'))
-        return Response.redirect(origin + url.pathname + '/' + url.search, 308)
-      if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD')
+      if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD', req.headers.get('accept-encoding') || '')
       if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
       if (req.method !== 'GET' || req.headers.get('upgrade')?.toLowerCase() !== 'websocket')
         return new Response(null, { status: 426 })

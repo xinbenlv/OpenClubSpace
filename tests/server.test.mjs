@@ -202,6 +202,15 @@ test('官网不进入语音房，.com 只重定向到 .org，.app 和原有链�
   expect(project.headers['permissions-policy']).toContain('microphone=()')
   expect((await visit('openclubspace.org','/signal')).code).toBe(404)
   expect((await visit('openclubspace.org','/project.css')).code).toBe(200)
+  for (const [source,target] of [
+    ['/project.html','/'], ['/project-zh.html','/zh/'], ['/zh/','/zh/'],
+    ['/resources','/resources/'], ['/zh/resources/','/zh/resources/'],
+    ['/zh/how-it-works','/zh/how-it-works/']
+  ]) {
+    const response = await visit('openclubspace.app',source+'?lang=1')
+    expect(response.code).toBe(308)
+    expect(response.headers.location).toBe('https://openclubspace.org'+target+'?lang=1')
+  }
   for(const path of ['/','/project.css?x=1','//example.invalid']) {
     const redirect=await visit('openclubspace.com',path)
     expect(redirect.code).toBe(308)
