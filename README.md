@@ -39,7 +39,7 @@ Ping 表示往返时间。路径估算取半程往返加接收缓冲。两者都
 
 Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`，打开 http://127.0.0.1:36789 。部署时设置 PORT，并在外层终止 HTTPS，保留原 Host、Origin 和 WebSocket 升级。使用单副本，Dockerfile 只打包 server.mjs、project-pages.mjs 与 public/。线上 .com 永久跳转到 .org，.app 提供语音应用。
 
-官网在启动时渲染英文 `/` 和中文 `/zh/`。本地用 `/project.html` 和 `/project-zh.html` 预览。更新页面插图或文案后，用 `node tests/share-images.cjs` 重新生成七张 1200 × 630 的分享图。资料库位于 `/resources/` 和 `/zh/resources/`，技术文章位于 `/how-it-works/` 和 `/zh/how-it-works/`。容器构建时使用 Bun 合并浏览器入口，独立保留音频工作线程。
+官网在启动时渲染英文 `/` 和中文 `/zh/`。本地用 `/project.html` 和 `/project-zh.html` 预览。官网与应用共用 [base.css](public/base.css)、本地像素字库和 [唱片店插画](public/lounge.webp)。[头像图集](public/faces.webp)按 7 列 4 行排列，头像编号从左上角的 0 开始。更新页面插图或文案后，用 `node tests/share-images.cjs` 重新生成七张 1200 × 630 的分享图。资料库位于 `/resources/` 和 `/zh/resources/`，技术文章位于 `/how-it-works/` 和 `/zh/how-it-works/`。容器构建时使用 Bun 合并浏览器入口，独立保留音频工作线程。
 
 ```sh
 node --test tests/{audio,broadcast,control,diagnostics,rtc-stats,score,ticket}.test.mjs

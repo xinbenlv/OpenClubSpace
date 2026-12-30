@@ -1,62 +1,53 @@
-// Regenerate the bilingual Open Graph cards offline with Playwright Chromium.
-// Run node tests/share-images.cjs on a machine with Helvetica and a CJK sans-serif font.
+// Generate offline with Playwright Chromium and a CJK sans-serif font.
 const assert = require('node:assert/strict')
 const { readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright')
 const root = join(__dirname, '..', 'public')
-const read = file => readFileSync(join(root, file), 'utf8')
+const read = (file, encoding = 'utf8') => readFileSync(join(root, file), encoding)
 const viewport = {width:1200, height:630}
-const copy = [
-  ['en', 'en', 'Voice rooms', 'you can fork.', 'An alternative to Clubhouse and X Spaces'],
-  ['zh', 'zh-CN', '给你的社区', '加个语音房。', 'Clubhouse 和 X Spaces 的开源替代品'],
-  ['app', 'en', 'One link.', 'Let’s talk.', 'No download. No signup. Just a link.'],
-  ['how-en', 'en', 'Ten voices.', '10,000 seats?', 'A WebRTC simulation with 10,000 listeners'],
-  ['how-zh', 'zh-CN', '十个人连麦，', '一万人怎么听？', 'WebRTC 语音中继与万人仿真实验'],
-  ['resources-en', 'en', 'Project', 'resources.', 'Engineering notes, setup and share images'],
-  ['resources-zh', 'zh-CN', '项目', '资料库。', '技术文章、开发文档与分享图']
+const cards = [
+  ['en', 'en', 'Voice rooms, your way.', 'Open source  ·  No central audio server  ·  MIT OR Apache-2.0'],
+  ['zh', 'zh-CN', '你的社区，你的语音房。', '开源可改造  ·  无需中心音频服务器  ·  MIT OR Apache-2.0'],
+  ['app', 'en', 'One link. Let’s talk.', 'No download or signup.   免安装，免注册，链接即聊。'],
+  ['how-en', 'en', 'Can 10,000 listen?', 'Ten people talking in a WebRTC relay simulation'],
+  ['how-zh', 'zh-CN', '十个人连麦，一万人怎么听？', 'WebRTC 语音中继与万人离线仿真'],
+  ['resources-en', 'en', 'Project resources.', 'Engineering notes, setup guides and share images'],
+  ['resources-zh', 'zh-CN', '项目资料库', '技术文章、开发文档与分享图']
 ]
-
-const css = `
-  .project {display:block;color:var(--ink)}
-  .project .logo {position:absolute;left:64px;top:62px;font-size:38px;gap:10px}
-  .project h1 {position:absolute;left:62px;top:195px;margin:0;font-size:86px;letter-spacing:-.038em;line-height:1.03}
-  .project h1 span,.project h1 em {display:block;white-space:nowrap}
-  html[lang=zh-CN] .project h1 {top:185px;font-size:78px;line-height:1.22}
-  .project .subtitle {position:absolute;left:67px;top:466px;font-size:22px;color:var(--lilac);font-weight:550;letter-spacing:-.025em;white-space:nowrap}
-  .project .ensemble {position:absolute;width:540px;right:40px;top:89px}
-`
 
 async function generate() {
   const browser = await chromium.launch({headless:true})
   try {
     const page = await browser.newPage({offline:true, reducedMotion:'reduce', viewport, deviceScaleFactor:1})
-    const project = read('project.html')
+    const base = read('base.css').replace('/club.woff2','data:font/woff2;base64,' + read('club.woff2','base64'))
     await page.setContent(`<!doctype html><meta charset="utf-8">
-      <style>${read('style.css')}\n${read('project.css')}\n${css}</style>
-      <body class="project"><div hidden>${read('art.svg')}</div>
-      <h1><span></span><em></em></h1><p class="subtitle"></p></body>`)
-    await page.evaluate(markup => {
-      const source = new DOMParser().parseFromString(markup, 'text/html')
-      for (const selector of ['.logo','.ensemble']) {
-        const component = source.querySelector(selector)
-        for (const ref of component.querySelectorAll('use')) {
-          ref.setAttribute('href', ref.getAttribute('href').replace('/art.svg#','#'))
-        }
-        document.body.append(component)
-      }
-    }, project)
-    for (const [key,lang,first,second,subtitle] of copy) {
-      const fits = await page.evaluate(async ({lang,first,second,subtitle}) => {
+      <style>
+        ${base}
+        body {text-align:center;white-space:nowrap;padding-top:30px}
+        .logo {font-size:32px;justify-content:center}
+        h1 {font:700 69px/1.2 var(--display);text-shadow:0 5px #72375b;margin:14px auto 11px}
+        h1:lang(zh) {font-size:63px;line-height:1.31}
+        p {font-size:29px;font-weight:600;color:var(--accent)}
+        .scene {height:385px;object-fit:cover;object-position:50% 52%;mask-image:linear-gradient(transparent,black 12%);position:absolute;bottom:0}
+      </style>
+      <body><div class="logo">${read('icon.svg')}OpenClubSpace</div>
+      <h1></h1><p></p><img class="scene" src="data:image/webp;base64,${read('lounge.webp','base64')}" alt=""></body>`)
+    for (const [key,lang,title,subtitle] of cards) {
+      const fits = await page.evaluate(async ({lang,title,subtitle}) => {
         document.documentElement.lang = lang
-        document.querySelector('h1 span').textContent = first
-        document.querySelector('h1 em').textContent = second
-        document.querySelector('.subtitle').textContent = subtitle
+        document.querySelector('h1').textContent = title
+        document.querySelector('p').textContent = subtitle
+        await document.images[0].decode()
         await document.fonts.ready
-        const right = document.querySelector('.ensemble').getBoundingClientRect().left
-        return ['.logo','h1','.subtitle'].every(selector =>
-          document.querySelector(selector).getBoundingClientRect().right < right)
-      }, {lang,first,second,subtitle})
+        const frame = document.createRange()
+        return ['.logo','h1','p'].every(selector => {
+          frame.selectNodeContents(document.querySelector(selector))
+          const box = frame.getBoundingClientRect()
+          return box.left >= 45 && box.right <= innerWidth - 45 && box.top >= 16 &&
+            box.bottom <= document.images[0].getBoundingClientRect().top
+        })
+      }, {lang,title,subtitle})
       assert(fits, 'Check fonts or text width for '+key)
       const png = await page.screenshot({type:'png', animations:'disabled'})
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[viewport.width,viewport.height])

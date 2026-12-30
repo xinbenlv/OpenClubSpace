@@ -54,23 +54,23 @@ async function serve(path, origin, head, encoding) {
   if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
   if (path === '/') path = '/index.html'
   const project = projectPages.get(path)
-  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|og-(?:app|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|(?:lounge|faces)\.webp|club\.woff2|og-(?:app|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
     return new Response(null, { status: 404 })
   const file = project ?? (path === '/index.html' ? appPage : Bun.file(import.meta.dir + '/public' + path))
   if (typeof file !== 'string' && !(await file.exists())) return new Response(null, { status: 404 })
   const type = { html:'text/html', css:'text/css', mjs:'text/javascript', svg:'image/svg+xml',
-    png:'image/png', txt:'text/plain', xml:'application/xml' }
+    webp:'image/webp', woff2:'font/woff2', png:'image/png', txt:'text/plain', xml:'application/xml' }
   const ext = project ? 'html' : path.split('.').pop()
   const websocket = origin.replace(/^http/, 'ws')
   const br = compressed.has(path) && /(?:^|,)\s*br\s*(?:,|$)/i.test(encoding)
   return new Response(head ? null : br ? compressed.get(path) : file, { headers: {
       ...(compressed.has(path) ? {'Vary':'Accept-Encoding'} : {}),
       ...(br ? {'Content-Encoding':'br'} : {}),
-      'Content-Type': type[ext] + (ext === 'png' ? '' : '; charset=utf-8'),
+      'Content-Type': type[ext] + (['png','webp','woff2'].includes(ext) ? '' : '; charset=utf-8'),
       ...(project ? {'Content-Language':path.startsWith('/zh/') || path === '/project-zh.html' ? 'zh-CN' : 'en'} : {}),
       'Cache-Control': 'no-cache',
       'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-        + "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; "
+        + "font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; "
         + "connect-src 'self' " + websocket + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',

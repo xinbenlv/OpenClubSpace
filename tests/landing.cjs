@@ -35,6 +35,8 @@ async function check(page, lang, size) {
   const pathName = landing.pathname === '/' ? (lang === 'zh' ? '/zh/' : '/') :
     (lang === 'zh' ? '/project-zh.html' : '/project.html')
   assert.equal(new URL(page.url()).pathname, pathName)
+  const scene = page.locator('img.scene')
+  assert(await scene.evaluate(async img => { await img.decode(); return img.naturalWidth > 0 }))
   const wave = page.locator('img[src="/clubhouse-wave.svg"]')
   assert(await wave.evaluate(async img => {await img.decode(); return img.naturalWidth > 0}))
   assert.equal(await page.getAttribute('a#start-app', 'href'), app)

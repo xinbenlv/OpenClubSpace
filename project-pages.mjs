@@ -1,18 +1,18 @@
 // 只渲染仓库内的固定模板。请求参数和房间数据不参与生成页面。
 const read = name => Bun.file(import.meta.dir + '/public/' + name).text()
 const home = 'https://openclubspace.org'
-const metadata = await read('metadata.html')
-// 应用会动态换头像。官网只内嵌实际用到的 SVG 符号。
+const mark = await read('icon.svg')
+const base = '<link rel="preload" href="/club.woff2" as="font" type="font/woff2" crossorigin><style>' + await read('base.css') + '</style>'
+const metadata = (await read('metadata.html')).replace('{{base}}',base)
+// 官网只内嵌实际用到的 SVG 符号。
 const art = await read('art.svg')
 function withArt(html, sheet) {
   const svg = sheet.replace('<svg ', '<svg id="room-art" width="0" height="0" aria-hidden="true" style="position:absolute" ')
   return html.replaceAll('/art.svg#','#').replace(/<body[^>]*>/, body => body + svg)
 }
-const project = await read('project.html')
-const mascot = project.match(/<!-- mascot -->([\s\S]*?)<!-- \/mascot -->/)?.[1]
-const app = await read('index.html')
-if (!mascot && app.includes('{{mascot}}')) throw new Error('Missing mascot in project.html')
-export const appPage = withArt(app.replace('{{mascot}}', () => mascot), art)
+const project = (await read('project.html')).replace('{{mark}}',mark)
+const app = (await read('index.html')).replace('{{mark}}',mark).replace('{{base}}',base)
+export const appPage = withArt(app, art)
 const subset = new HTMLRewriter().on('symbol', {element(node) {
   if (!project.includes('/art.svg#' + node.getAttribute('id') + '"')) node.remove()
 }})
@@ -79,7 +79,7 @@ async function render(zh, page='home') {
     ? (zh ? '台上通过 WebRTC 直连，听众转发混音。看看语音房如何减少延迟，为什么需要备用上游，以及一万名模拟听众的十秒送达率。'
           : 'Explore direct WebRTC audio, browser mixing and volunteer relays. Compare delivery times in a simulation with 10,000 listeners.')
     : (zh ? '为你的社区加个语音房。OpenClubSpace 是 Clubhouse 和 X Spaces 的开源替代品。浏览器通过 WebRTC 直接传送语音，无需搭建音频服务器。欢迎改造，许可任选 MIT 或 Apache 2.0。'
-          : 'An open-source alternative to Clubhouse and X Spaces. Add voice rooms to your community with fully serverless WebRTC audio. Choose MIT or Apache 2.0.')
+          : 'An open-source alternative to Clubhouse and X Spaces. Add voice rooms to your community with WebRTC. Browsers handle audio. Self-host the site and signaling under MIT or Apache 2.0.')
   const image = home + '/og-' + (story ? 'how-' : resources ? 'resources-' : '') + (zh ? 'zh.png' : 'en.png')
   const schema = {
     '@context':'https://schema.org', '@type':story ? 'TechArticle' : resources ? 'CollectionPage' : 'WebPage',
@@ -100,7 +100,11 @@ async function render(zh, page='home') {
   const copy = {
     title, description, image, lang, url, schema:JSON.stringify(schema).replaceAll('<', '\\u003c'),
     kind:story ? 'article' : 'website', enURL:home+'/'+suffix, zhURL:home+'/zh/'+suffix,
-    imageAlt:story || resources ? title : zh ? 'OpenClubSpace 给你的社区加个语音房' : 'OpenClubSpace open-source voice rooms',
+    imageAlt:resources ? title : story
+      ? (zh ? '十个人连麦，一万人怎么听？WebRTC 语音中继与万人离线仿真。'
+            : 'Can 10,000 listen? Ten people talking in a WebRTC relay simulation.')
+      : (zh ? '你的社区，你的语音房。四位朋友在唱片店聊天。'
+            : 'Voice rooms, your way. Friends talking in a record café.'),
     locale:zh ? 'zh_CN' : 'en_US', alternate:zh ? 'en_US' : 'zh_CN',
     picker:zh ? '语言' : 'Language', selected:zh ? ' selected' : '',
     otherPath:(zh ? '/' : '/zh/')+suffix, otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文',

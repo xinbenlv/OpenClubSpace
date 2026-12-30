@@ -69,7 +69,8 @@ test('静态文件仅限公开资源，禁止跨站信令', async () => {
   expect(policy).toContain("frame-ancestors 'none'")
   expect(await home.text()).toBe(await (await fetch(origin+'/index.html')).text())
   expect(await (await fetch(origin+'/health')).text()).toBe('ok')
-  for (const [file, type] of [['control.mjs','text/javascript'],['style.css','text/css'],['art.svg','image/svg+xml']]) {
+  for (const [file, type] of [['control.mjs','text/javascript'],['style.css','text/css'],['art.svg','image/svg+xml'],
+      ['lounge.webp','image/webp'],['faces.webp','image/webp'],['club.woff2','font/woff2']]) {
     const res = await fetch(origin+'/'+file, { method: 'HEAD' })
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain(type)

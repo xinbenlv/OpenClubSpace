@@ -3,13 +3,16 @@ import { language, setLanguage, t, connectionsLabel, speakingLabel } from './i18
 // OpenClubSpace presentation. Room authority and WebRTC state live in app.mjs.
 const el = id => document.getElementById(id)
 const panel = el('panel')
-// Reuse a single inline symbol sheet so activity changes never blank avatars.
-const sprite=document.getElementById('room-art') ? '' : '/art.svg'
+const sprite = document.getElementById('room-art') ? '' : '/art.svg'
 const escape = value => String(value).replace(/[&<>"']/g, c =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c])
 const icon = (id,size=19) => `<svg aria-hidden="true" class="i" width="${size}" height="${size}" viewBox="0 0 24 24"><use href="${sprite}#i${id}"/></svg>`
 const validAvatar = n => Number.isInteger(n) && n >= 0 && n < 28
-const face = n => `<svg class="face" aria-hidden="true" viewBox="0 0 100 100"><use href="${sprite}#a${validAvatar(n) ? n : 8}"/></svg>`
+// Match the seven columns and four rows of faces.webp.
+function face(n) {
+  const i = validAvatar(n) ? n : 8
+  return `<span class="face" aria-hidden="true" style="background-position:${i%7*100/6}% ${Math.floor(i/7)*100/3}%"></span>`
+}
 const button = (action, text, css='btn outline', id='', label='', disabled=false) =>
   `<button type="button" data-action="${action}" class="${css}" data-id="${escape(id)}"${label ? ` aria-label="${escape(label)}"` : ''}${disabled ? ' disabled' : ''}>${text}</button>`
 
@@ -67,6 +70,7 @@ export function welcome({invite,publicRoom,title,name,avatar:picture,error}) {
   isInvite = Boolean(invite)
   isLobby = publicRoom
   el('lobby-entry').hidden=isInvite
+  el('submit').className=isInvite?'btn primary':'btn outline'
   el('join-lobby').disabled=false
   el('name').required=!isLobby
   el('name').setCustomValidity('')
@@ -91,11 +95,10 @@ function drawWelcome() {
   write('eyebrow',t(isInvite ? 'invitation' : 'home'))
   write('headline',isInvite ? el('topic').value || t('invited') : t('welcome'))
   write('subtitle',t(isInvite ? 'joinHint' : 'description'))
-  write('form-title',t(isInvite ? 'join' : 'create'))
+  write('form-title',t(isInvite ? 'join' : 'home'))
   put('submit', isInvite ? icon('headphones')+t('listen') : t('create')+icon('arrow'))
   write('privacy',t(isLobby?'publicPrivacy':'privacy'))
   el('name').placeholder=t(isLobby?'optionalName':isInvite?'nicknameHint':'homeName')
-  if(!isInvite) write('form-title',t('home'))
   if(isLobby) {
     write('eyebrow',t('lobby'))
     write('headline',t('publicIntro'))

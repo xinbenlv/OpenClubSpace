@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#14142b">
+  <meta name="theme-color" content="#200d25">
   <meta name="robots" content="max-image-preview:large">
   <meta property="og:locale" content="en_US">
   <meta name="referrer" content="no-referrer">
@@ -20,22 +20,25 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="One link. Let’s talk. No download or signup.">
+  <meta property="og:image:alt" content="Friends at a record café. One link. Let’s talk. No download or signup.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="OpenClubSpace · Join a voice room">
   <meta name="twitter:description" content="Join friends in a voice room from your browser.">
   <meta name="twitter:image" content="https://openclubspace.app/og-app.png">
-  <meta name="twitter:image:alt" content="One link. Let’s talk. No download or signup.">
+  <meta name="twitter:image:alt" content="Friends at a record café. One link. Let’s talk. No download or signup.">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"OpenClubSpace","url":"https://openclubspace.app/","image":"https://openclubspace.app/og-app.png","description":"Talk with friends in a browser voice room. No download or sign-up required.","applicationCategory":"CommunicationApplication","operatingSystem":"Any","inLanguage":["en","zh-Hans"],"isAccessibleForFree":true,"license":"https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE","sameAs":"https://github.com/xinbenlv/OpenClubSpace"}
   </script>
+  {{base}}
+  <link rel="preload" href="/lounge.webp" as="image" fetchpriority="low">
+  <link rel="preload" href="/faces.webp" as="image" fetchpriority="low">
   <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.mjs"></script>
+  <script type="module" src="/app.mjs" fetchpriority="high"></script>
 </head>
 <body>
   <header>
     <div class="wide">
-      <span class="logo"><svg aria-hidden="true" viewBox="0 0 38 34" width="37" height="34"><g transform="translate(5 0) skewX(-13)" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M4 16v6M11 10v17M18 4v26M25 7v15M32 11v5"/></g></svg>OpenClubSpace</span>
+      <span class="logo">{{mark}}OpenClubSpace</span>
       <div class="right actions">
         <label class="language">
           <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
@@ -55,7 +58,7 @@
       <div class="meta"><b><svg class="i" width="18" height="18" aria-hidden="true"><use href="/art.svg#iheadphones"/></svg><span id="eyebrow"></span></b></div>
       <h1 id="headline"></h1>
       <p id="subtitle"></p>
-      <div class="illustration" aria-hidden="true">{{mascot}}</div>
+      <img class="scene" width="384" height="192" src="/lounge.webp" alt="">
     </section>
 
     <form id="entry" class="ticket" aria-labelledby="form-title">
@@ -69,7 +72,7 @@
         <button type="button" data-action="shuffle" class="swap"><svg class="i" width="17" height="17" aria-hidden="true"><use href="/art.svg#ishuffle"/></svg><span data-copy="shuffle"></span></button>
       </div>
       <section id="lobby-entry" hidden>
-        <button id="join-lobby" type="button" class="btn" data-action="lobby" aria-describedby="lobby-note">
+        <button id="join-lobby" type="button" class="btn primary" data-action="lobby" aria-describedby="lobby-note">
           <svg class="i" aria-hidden="true" width="20" height="20"><use href="/art.svg#iheadphones"/></svg><span data-copy="joinLobby"></span>
           <svg class="i" aria-hidden="true" width="17" height="17"><use href="/art.svg#iarrow"/></svg>
         </button>
@@ -99,6 +102,7 @@
   </noscript>
 
   <main id="room" class="content wide" hidden>
+    <div class="window" aria-hidden="true"></div>
     <div class="intro">
       <div>
         <div class="meta">
@@ -111,7 +115,6 @@
         </div>
         <h1 id="room-title"></h1>
       </div>
-      <svg class="wave" aria-hidden="true" viewBox="0 0 400 112"><use href="/art.svg#wave"/></svg>
     </div>
 
     <div id="invitation" hidden>

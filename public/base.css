@@ -1,0 +1,44 @@
+/* Shared by the site, reading pages and app. Inlined once at startup. */
+@font-face{font-family:Club;src:url(/club.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{
+ --paper:#200d25;--ink:#fff0c9;--quiet:#d6bed3;--line:#63405f;--accent:#62f6d5;--rose:#ff8794;--lilac:#efbaf3;
+ --mono:ui-monospace,Menlo,monospace;--display:Club,"PingFang SC","Microsoft YaHei",sans-serif;
+ --safe:env(safe-area-inset-bottom,0px);color:var(--ink);background:var(--paper);color-scheme:dark;
+ font:16px/1.5 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid var(--rose);outline-offset:5px}
+a{color:inherit;text-underline-offset:.25em}
+.i{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wide{width:min(1152px,91%);margin-inline:auto}
+header .wide,.right,.logo,.btn{display:flex;align-items:center}
+header .wide{height:84px;justify-content:space-between}
+.logo{font:700 27px/1 var(--display);gap:10px;white-space:nowrap}
+.logo svg{width:1.65em;height:1.5em;flex:none}
+.right{gap:28px}
+.language{position:relative;display:inline-flex;align-items:center;flex:none}
+.language svg{position:absolute;pointer-events:none}
+.language svg:last-child{right:0}
+.language select{appearance:none;background:transparent;border:0;color:inherit;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;min-height:44px;padding:0 17px 0 22px;text-align:center}
+.language:hover,.language:focus-within{color:var(--accent)}
+html[lang=zh-CN] #language{width:74px}
+.btn{justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:15px;font-size:16px;font-weight:700;white-space:nowrap;text-decoration:none}
+.primary{color:#1c1027;background:var(--accent);box-shadow:inset 0 3px #ffffff7a,inset 0 -4px #1fc3a9,0 3px #120919}
+.outline{box-shadow:inset 0 0 0 2px #a47b9c;color:var(--ink)}
+.soft{background:#583758;color:var(--ink)}
+.btn:enabled:hover,a.btn:hover{background:var(--ink);color:var(--paper);box-shadow:inset 0 -3px #e5b589}
+.btn:active{transform:translateY(2px)}
+@supports(corner-shape:bevel){.btn{corner-shape:bevel;border-radius:10px}}
+.scene{width:100%;height:auto;display:block;image-rendering:pixelated}
+@media(max-width:760px){
+ header .wide{height:66px}.logo{font-size:clamp(16px,4.6vw,23px);gap:6px}
+ .language select{font-size:13px}.right{gap:15px}.btn{font-size:15px;padding-inline:18px}
+}
+@media(max-width:380px){
+ .right{gap:9px}.logo{font-size:15px}
+ .language svg:first-child{display:none}
+ .language #language{padding-left:0;width:auto}
+}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}

@@ -52,7 +52,8 @@ function checkCard(meta, locale) {
   expect(meta['og:image']).toBe(card)
   expect(meta['twitter:image']).toBe(card)
   expect(meta['twitter:card']).toBe('summary_large_image')
-  for (const key of ['og:title','og:description']) expect(meta[key]).toMatch(/\S/)
+  for (const key of ['og:title','og:description','og:image:alt']) expect(meta[key]).toMatch(/\S/)
+  expect(meta['twitter:image:alt']).toBe(meta['og:image:alt'])
 }
 
 for (const [locale,path] of [['en','/'],['zh','/zh/']]) {
