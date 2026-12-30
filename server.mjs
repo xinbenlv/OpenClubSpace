@@ -1,0 +1,158 @@
+// Earshot 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
+import { verify } from './public/control.mjs'
+
+const MAX_PEERS = 16
+const MAX_FRAME = 64 * 1024
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const short = (value, limit) => typeof value === 'string' && value.length <= limit
+const isId = value => typeof value === 'string' && /^[\w-]{87}$/.test(value)
+const fields = (value, allowed) => isObject(value) && Object.keys(value).every(k => allowed.includes(k))
+
+function isSignal(data) {
+  if (!isObject(data) || Object.keys(data).length !== 1) return false
+  if (data.retry === true) return true
+  if ('sdp' in data) {
+    const d = data.sdp
+    return fields(d, ['type', 'sdp']) && ['offer', 'answer', 'pranswer', 'rollback'].includes(d.type)
+      && (d.type === 'rollback' && d.sdp == null || short(d.sdp, 48 * 1024))
+  }
+  if (!('ice' in data)) return false
+  const c = data.ice
+  return c === null || (fields(c, ['candidate', 'sdpMid', 'sdpMLineIndex', 'usernameFragment'])
+    && short(c.candidate, 4096)
+    && (c.sdpMid == null || short(c.sdpMid, 256))
+    && (c.usernameFragment == null || short(c.usernameFragment, 256))
+    && (c.sdpMLineIndex == null || Number.isInteger(c.sdpMLineIndex)
+      && c.sdpMLineIndex >= 0 && c.sdpMLineIndex <= 65535))
+}
+
+function bucket(limit, perSecond) {
+  let left = limit, last = performance.now()
+  return (cost = 1) => {
+    const now = performance.now()
+    left = Math.min(limit, left + (now - last) * perSecond / 1000)
+    last = now
+    if (left < cost) return false
+    left -= cost
+    return true
+  }
+}
+
+function serve(path, origin, head) {
+  if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
+  if (path === '/') path = '/index.html'
+  if (!/^\/(?:index\.html|style\.css|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+    return new Response(null, { status: 404 })
+  const file = Bun.file(import.meta.dir + '/public' + path)
+  const type = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', svg: 'image/svg+xml' }
+  const websocket = origin.replace(/^http/, 'ws')
+  return file.exists().then(exists => !exists ? new Response(null, { status: 404 }) :
+    new Response(head ? null : file, { headers: {
+      'Content-Type': type[path.split('.').pop()] + '; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        + "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; "
+        + "connect-src 'self' " + websocket + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)'
+    } }))
+}
+
+export function startServer({
+  port = Number(process.env.PORT || 36789),
+  hostname = process.env.PORT ? '0.0.0.0' : '127.0.0.1'
+} = {}) {
+  const rooms = new Map()
+  const admit = bucket(128, 32)
+  function send(ws, payload) {
+    if (ws.readyState === 1) ws.send(JSON.stringify(payload))
+  }
+  function leave(ws) {
+    const state = ws.data
+    if (state.ended) return
+    state.ended = true
+    clearTimeout(state.timeout)
+    const peers = rooms.get(state.room)
+    if (peers?.get(state.id) !== ws) return
+    peers.delete(state.id)
+    if (!peers.size) rooms.delete(state.room)
+    for (const peer of peers.values()) send(peer, { t: 'del', id: state.id })
+  }
+  function end(ws, code = 1008) {
+    leave(ws)
+    ws.close(code)
+  }
+  async function join(ws, { room, id, sig }) {
+    const state = ws.data
+    const nonce = state.nonce
+    state.nonce = null // 在异步验签前消费挑战，避免并发重放。
+    if (!nonce || typeof room !== 'string' || !/^[\w-]{43}$/.test(room) ||
+        !isId(id) || typeof sig !== 'string' || !/^[\w-]{86}$/.test(sig)) return end(ws)
+    const ok = await verify(id, JSON.stringify(['join', nonce, room, id]), sig)
+    if (state.ended || ws.readyState !== 1) return
+    if (!ok) return end(ws)
+    const peers = rooms.get(room) ?? new Map()
+    const old = peers.get(id)
+    if (old) end(old, 4001)
+    if (peers.size >= MAX_PEERS) return end(ws, 4002)
+    clearTimeout(state.timeout)
+    Object.assign(state, { room, id })
+    rooms.set(room, peers)
+    send(ws, { t: 'ready', peers: [...peers.keys()] })
+    for (const peer of peers.values()) send(peer, { t: 'add', id })
+    peers.set(id, ws)
+  }
+  return Bun.serve({
+    hostname, port,
+    fetch(req, server) {
+      const url = new URL(req.url)
+      const host = req.headers.get('host')?.toLowerCase()
+      if (!host || !/^(?:[a-z0-9.-]+|\[::1\])(?::[0-9]{1,5})?$/.test(host))
+        return new Response(null, { status: 400 })
+      // Railway 在边缘终止 TLS，公网仅接受与 Host 匹配的 HTTPS 页面。
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
+      const secure = !local || url.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https'
+      const origin = (secure ? 'https://' : 'http://') + host
+      if (req.method !== 'GET' && req.method !== 'HEAD')
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })
+      if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD')
+      if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
+      if (req.method !== 'GET' || req.headers.get('upgrade')?.toLowerCase() !== 'websocket')
+        return new Response(null, { status: 426 })
+      if (server.pendingWebSockets >= 512 || !admit()) return new Response(null, { status: 429 })
+      if (server.upgrade(req, { data: { spend: bucket(240, 60) } })) return
+      return new Response(null, { status: 400 })
+    },
+    websocket: {
+      maxPayloadLength: MAX_FRAME, backpressureLimit: 512 * 1024,
+      closeOnBackpressureLimit: true, idleTimeout: 90, sendPings: true,
+      open(ws) {
+        const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+        ws.data.nonce = nonce
+        ws.data.timeout = setTimeout(() => end(ws), 15_000)
+        send(ws, { t: 'challenge', nonce })
+      },
+      message(ws, raw) {
+        const state = ws.data
+        if (state.ended) return
+        if (typeof raw !== 'string' || !state.spend(Math.max(1, Math.ceil(raw.length/4096)))) return end(ws)
+        let msg
+        try { msg = JSON.parse(raw) } catch { return end(ws) }
+        if (!isObject(msg)) return end(ws)
+        if (msg.t === 'ping') return send(ws, { t: 'pong' })
+        if (!state.id && msg.t === 'join') return join(ws, msg)
+        if (!state.id || msg.t !== 'rtc' || !isId(msg.to) || msg.to === state.id || !isSignal(msg.data))
+          return end(ws)
+        const peers = rooms.get(state.room)
+        if (peers?.get(state.id) !== ws) return
+        const target = peers.get(msg.to)
+        if (target) send(target, { t: 'rtc', from: state.id, data: msg.data })
+      },
+      close: leave
+    },
+    error() { return new Response(null, { status: 500 }) }
+  })
+}
+
+if (import.meta.main) startServer()

@@ -1,0 +1,9 @@
+tests/
+*.png
+Earshot.html
+*.md
+.git/
+.DS_Store
+node_modules/
+
+lab/

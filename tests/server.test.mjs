@@ -1,0 +1,155 @@
+// 离线回环测试。运行 bun test tests/server.test.mjs，每例使用独立的临时端口。
+import { beforeEach, afterEach, expect, test } from 'bun:test'
+import { startServer } from '../server.mjs'
+import { createIdentity, sign } from '../public/control.mjs'
+
+let server, origin
+const clients = new Set()
+const room = 'A'.repeat(43)
+beforeEach(() => {
+  server = startServer({ hostname: '127.0.0.1', port: 0 })
+  origin = 'http://127.0.0.1:' + server.port
+})
+afterEach(async () => {
+  await Promise.all([...clients].map(ws=>new Promise(resolve=>{
+    if(ws.readyState===WebSocket.CLOSED) return resolve()
+    ws.addEventListener('close',resolve,{once:true})
+    ws.close()
+  })))
+  clients.clear()
+  // Bun can leave the stop promise pending after a server-initiated close.
+  // Check the actual listener and client lifetime independently.
+  server.stop(true)
+  const accepting=await fetch(origin+'/health',{keepalive:false,signal:AbortSignal.timeout(1000)})
+    .then(()=>true,err=>{if(err.name==='TimeoutError') throw err;return false})
+  expect(accepting).toBe(false)
+})
+
+async function connect() {
+  const ws = new WebSocket(origin.replace('http:', 'ws:') + '/signal', { headers: { Origin: origin } })
+  clients.add(ws)
+  const events = [], readers = []
+  function push(value) {
+    if (readers.length) readers.shift()(value)
+    else events.push(value)
+  }
+  ws.onmessage = e => push(JSON.parse(e.data))
+  ws.onclose = e => push({ closed: e.code })
+  ws.onerror = () => push({ error: true })
+  const next = () => events.length ? Promise.resolve(events.shift()) : new Promise((resolve,reject) => {
+    const timer = setTimeout(() => reject(Error('等待信令超时')), 2500)
+    readers.push(value => { clearTimeout(timer); resolve(value) })
+  })
+  const { t, nonce } = await next()
+  expect(t).toBe('challenge')
+  expect(nonce).toMatch(/^[\w-]{43}$/)
+  return { ws, nonce, next, send: data => ws.send(JSON.stringify(data)) }
+}
+
+async function proof(me, nonce, key = room) {
+  const sig = await sign(me, JSON.stringify(['join', nonce, key, me.id]))
+  return { t: 'join', room: key, id: me.id, sig }
+}
+
+async function enter(me, key = room) {
+  const client = await connect()
+  client.send(await proof(me, client.nonce, key))
+  const welcome = await client.next()
+  expect(welcome.t).toBe('ready')
+  return { ...client, peers: welcome.peers }
+}
+
+test('静态文件仅限公开资源，禁止跨站信令', async () => {
+  const home = await fetch(origin)
+  expect(home.status).toBe(200)
+  const policy = home.headers.get('content-security-policy')
+  expect(policy).toContain("script-src 'self'")
+  expect(policy).toContain("style-src 'self' 'unsafe-inline'")
+  expect(policy).toContain("frame-ancestors 'none'")
+  expect(await home.text()).toBe(await (await fetch(origin+'/index.html')).text())
+  expect(await (await fetch(origin+'/health')).text()).toBe('ok')
+  for (const [file, type] of [['control.mjs','text/javascript'],['style.css','text/css'],['art.svg','image/svg+xml']]) {
+    const res = await fetch(origin+'/'+file, { method: 'HEAD' })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain(type)
+  }
+  for (const path of ['/server.mjs','/tests/server.test.mjs','/.git/config','/public/index.html','/%2e%2e%2fserver.mjs']) {
+    expect((await fetch(origin+path)).status).toBe(404)
+  }
+  expect((await fetch(origin+'/', { method: 'POST' })).status).toBe(405)
+  for (const headers of [{}, {Origin:'https://example.invalid'}, {Origin:'https://127.0.0.1:'+server.port}]) {
+    expect((await fetch(origin+'/signal', {headers})).status).toBe(403)
+  }
+})
+
+test('挑战一次有效，拒绝复用和跨房间签名', async () => {
+  const a = await createIdentity()
+  const first = await enter(a)
+  const duplicate = await connect()
+  expect(duplicate.nonce).not.toBe(first.nonce)
+  duplicate.send(await proof(a, first.nonce))
+  expect(await duplicate.next()).toEqual({ closed: 1008 })
+  const mismatch = await connect()
+  mismatch.send({ ...await proof(a, mismatch.nonce), room: 'B'.repeat(43) })
+  expect(await mismatch.next()).toEqual({ closed: 1008 })
+  first.send({t:'ping'})
+  expect(await first.next()).toEqual({t:'pong'})
+})
+
+test('定向传递协商消息，绑定发件身份并隔离其他房间', async () => {
+  const a = await createIdentity(), b = await createIdentity(), c = await createIdentity()
+  const left = await enter(a), right = await enter(b), other = await enter(c, 'B'.repeat(43))
+  expect(left.peers).toEqual([])
+  expect(right.peers).toEqual([a.id])
+  expect(other.peers).toEqual([])
+  expect(await left.next()).toEqual({ t:'add', id:b.id })
+  other.send({t:'rtc', to:b.id, data:{retry:true}})
+  other.send({t:'ping'})
+  expect(await other.next()).toEqual({ t:'pong' })
+  for (const data of [{sdp:{type:'offer', sdp:'v=0\r\n'}},
+    {ice:{candidate:'candidate:1', sdpMid:'0', sdpMLineIndex:0, usernameFragment:'abc'}},
+    {ice:null}, {retry:true}]) {
+    left.send({t:'rtc', to:b.id, from:c.id, data})
+    expect(await right.next()).toEqual({t:'rtc', from:a.id, data})
+  }
+  left.ws.close()
+  expect(await right.next()).toEqual({ t:'del', id:a.id })
+})
+
+test('人数上限为 16，满房时仍允许同一身份重连并通知他人', async () => {
+  const a = await createIdentity(), b = await createIdentity()
+  const old = await enter(a), witness = await enter(b)
+  expect(await old.next()).toEqual({t:'add', id:b.id})
+  for (let i=2;i<16;i++) {
+    const member = await createIdentity()
+    expect((await enter(member)).peers.length).toBe(i)
+    for (const client of [old, witness]) expect(await client.next()).toEqual({ t:'add', id:member.id })
+  }
+  const extra = await connect()
+  extra.send(await proof(await createIdentity(), extra.nonce))
+  expect(await extra.next()).toEqual({ closed:4002 })
+  const newer = await enter(a)
+  expect(newer.peers).toHaveLength(15)
+  expect(newer.peers).not.toContain(a.id)
+  expect(await old.next()).toEqual({ closed:4001 })
+  expect(await witness.next()).toEqual({ t:'del', id:a.id })
+  expect(await witness.next()).toEqual({ t:'add', id:a.id })
+  witness.send({t:'rtc', to:a.id, data:{retry:true}})
+  expect(await newer.next()).toEqual({ t:'rtc', from:b.id, data:{retry:true} })
+})
+
+test('拒绝未入房协商、格式错误及超长字段', async () => {
+  const a = await createIdentity(), b = await createIdentity()
+  const stranger = await connect()
+  stranger.send({ t:'rtc', to:b.id, data:{retry:true} })
+  expect(await stranger.next()).toEqual({closed:1008})
+  const malformed = await connect()
+  malformed.ws.send('{')
+  expect(await malformed.next()).toEqual({closed:1008})
+  for (const data of [{retry:false},{ice:{candidate:'x'.repeat(4097)}},{retry:true,ice:null},
+    {sdp:{type:'answer',sdp:'x'.repeat(49*1024)}}]) {
+    const client = await enter(a)
+    client.send({t:'rtc', to:b.id, data})
+    expect(await client.next()).toEqual({closed:1008})
+  }
+})
