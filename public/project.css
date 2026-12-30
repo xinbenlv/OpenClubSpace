@@ -11,6 +11,8 @@
 .project h1 em{color:var(--coral);font:italic bold 1em/1.06 Georgia,serif;background:transparent;padding:0;letter-spacing:-.048em;white-space:nowrap}
 html[lang=zh-CN] .project h1,html[lang=zh-CN] .project h1 em{font-family:"Songti SC","SimSun","Noto Serif CJK SC",serif;font-style:normal;letter-spacing:-.045em;line-height:1.16}
 .intro-copy{font-size:clamp(17px,1.4vw,19px);line-height:1.55;max-width:435px;width:92%;color:#55554d}
+.intro-copy strong{font-weight:650;white-space:nowrap;color:var(--ink)}
+.intro-copy img{display:inline-block;vertical-align:-.12em;margin-right:.18em;width:1.2em;height:1em}
 .project #start-app{display:inline-flex;align-items:center;justify-content:center;gap:21px;margin-top:31px;min-height:55px;padding:0 29px;border-radius:30px;background:var(--ink);color:white;font-size:17px;font-weight:600;transition:background .2s}
 #start-app:hover{background:#ab371f}
 .ensemble{aspect-ratio:536/428;position:relative;width:100%;isolation:isolate}

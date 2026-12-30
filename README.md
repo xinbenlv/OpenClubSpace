@@ -1,10 +1,10 @@
 # OpenClubSpace
 
-OpenClubSpace is a browser-based voice chat app with an open lounge and invite-only rooms. Speakers exchange audio over WebRTC. A small Bun server serves the app and handles signaling.
+OpenClubSpace is an open-source alternative to Clubhouse and X Spaces. Browsers send and mix voice over WebRTC without an audio server. A small Bun server serves the site and handles signaling. Choose the [MIT or Apache 2.0 license](LICENSE).
 
 Run `bun server.mjs` and open [localhost](http://127.0.0.1:36789). The [public lounge](https://openclubspace.app/#lobby) has ten seats and no host.
 
-[项目主页](https://openclubspace.org/) · [启动应用](https://openclubspace.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
+[English](https://openclubspace.org/) · [中文主页](https://openclubspace.org/zh/) · [启动应用](https://openclubspace.app/) · [初版视觉稿（原名 Earshot）](Earshot.html) · [离线仿真](lab/README.md)
 
 ## 和朋友试一次语音房
 
@@ -35,11 +35,13 @@ Ping 表示往返时间。路径估算取半程往返加接收缓冲。两者都
 
 ## 开发与复测
 
-Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`，打开 http://127.0.0.1:36789 。部署时设置 PORT，并在外层终止 HTTPS，保留原 Host、Origin 和 WebSocket 升级。使用单副本，Dockerfile 只打包 server.mjs 与 public/。线上 .org 提供项目主页，.com 永久跳转到 .org，.app 提供语音应用。开发时打开 /project.html 预览主页。
+Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`，打开 http://127.0.0.1:36789 。部署时设置 PORT，并在外层终止 HTTPS，保留原 Host、Origin 和 WebSocket 升级。使用单副本，Dockerfile 只打包 server.mjs、project-pages.mjs 与 public/。线上 .com 永久跳转到 .org，.app 提供语音应用。
+
+官网在启动时渲染英文 `/` 和中文 `/zh/`。本地用 `/project.html` 和 `/project-zh.html` 预览。更新页面插图或文案后，用 `node tests/share-images.cjs` 重新生成两张 1200 × 630 的分享图。
 
 ```sh
 node --test tests/{audio,broadcast,control,diagnostics,rtc-stats,score,ticket}.test.mjs
-bun test tests/server.test.mjs
+bun test tests/server.test.mjs tests/seo.test.mjs
 node tests/landing.cjs http://127.0.0.1:36789
 node tests/lobby.cjs http://127.0.0.1:36789
 node tests/debug.cjs http://127.0.0.1:36789
@@ -58,3 +60,5 @@ node tests/friends.cjs http://127.0.0.1:36789 hot
 使用者可以任选 [MIT 许可证](LICENSE-MIT) 或 [Apache 许可证 2.0](LICENSE-APACHE)。[许可声明](LICENSE)采用 SPDX 表达式 `MIT OR Apache-2.0`。
 
 OpenClubSpace is dual-licensed under the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+
+The [Clubhouse waving hand](https://static-assets.clubhouseapi.com/static/img/img_hand_wave.3454a59f2b06.svg) identifies Clubhouse in the comparison. The project licenses exclude that third-party mark.

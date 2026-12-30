@@ -1,5 +1,5 @@
 tests/
-*.png
+/*.png
 Earshot.html
 *.md
 .git/

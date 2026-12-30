@@ -32,6 +32,11 @@ async function check(page, lang, size) {
   await page.selectOption('select#language', lang)
   await page.locator('html[lang="' + tag + '"] #start-app').filter({hasText:label}).waitFor()
   assert.equal(await page.inputValue('#language'), lang)
+  const pathName = landing.pathname === '/' ? (lang === 'zh' ? '/zh/' : '/') :
+    (lang === 'zh' ? '/project-zh.html' : '/project.html')
+  assert.equal(new URL(page.url()).pathname, pathName)
+  const wave = page.locator('img[src="/clubhouse-wave.svg"]')
+  assert(await wave.evaluate(async img => {await img.decode(); return img.naturalWidth > 0}))
   assert.equal(await page.getAttribute('a#start-app', 'href'), app)
   assert((await page.innerText('#start-app')).replace(/\s+/g, ' ').includes(label))
   const github = page.locator('a[href="' + repo + '"]:visible').first()
