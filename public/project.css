@@ -1,70 +1,76 @@
-.project{--coral:#d94a2d;--ink:#22231f;--line:#dfded5;background:#faf9f5}
-.project .wide{width:min(1160px,88vw)}
+.project{--ink:#22231f;--line:#dad8cd;color:var(--ink)}
+.project .wide{width:min(1200px,88vw)}
 .project a{text-decoration:none;color:inherit}
-.project .source{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;min-height:44px}
-.project .source:hover,.credits a:hover{color:var(--accent)}
-.project header .wide{height:86px}
+.project .source,.hero-links a{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;min-height:44px}
+.project .source:hover,.project .read:hover,.credits a:hover{color:var(--accent)}
+.project header .wide{height:84px}
 .project main{flex:1;display:flex;flex-direction:column}
-.hero{display:grid;grid-template-columns:51% 49%;align-items:center;flex:1;padding:clamp(44px,7.2vh,95px) 0 clamp(48px,7.8vh,104px)}
-.kicker{font-size:15px;font-weight:600;color:#b33d24;display:flex;align-items:center;gap:9px}
-.project h1{font-size:clamp(43px,5.9vw,78px);letter-spacing:-.047em;line-height:1.02;margin:22px 0 24px}
-.project h1 em{color:var(--coral);font:italic bold 1em/1.06 Georgia,serif;background:transparent;padding:0;letter-spacing:-.048em;white-space:nowrap}
-html[lang=zh-CN] .project h1,html[lang=zh-CN] .project h1 em{font-family:"Songti SC","SimSun","Noto Serif CJK SC",serif;font-style:normal;letter-spacing:-.045em;line-height:1.16}
-.intro-copy{font-size:clamp(17px,1.4vw,19px);line-height:1.55;max-width:435px;width:92%;color:#55554d}
+.hero{display:grid;grid-template-columns:53% 47%;align-items:center;flex:1;padding:clamp(54px,8vh,99px) 0}
+.kicker{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
+.kicker svg{color:var(--accent)}
+.kicker span[aria-hidden=true]{color:#a4a398}
+.project h1{font-size:clamp(42px,5.65vw,77px);letter-spacing:-.057em;line-height:1.04;margin:23px 0}
+.project h1 em{color:#c64123;font:italic bold 1em/1.08 Georgia,serif;background:none;padding:0;letter-spacing:-.054em;white-space:nowrap}
+html[lang=zh-CN] .project h1,html[lang=zh-CN] .project h1 em{font-family:"Songti SC","SimSun","Noto Serif CJK SC",serif;font-style:normal;letter-spacing:-.03em;line-height:1.17}
+.intro-copy{font-size:clamp(17px,1.4vw,19px);line-height:1.57;max-width:495px;width:91%;color:#52534c;text-wrap:pretty}
 .intro-copy strong{font-weight:650;white-space:nowrap;color:var(--ink)}
 .intro-copy img{display:inline-block;vertical-align:-.12em;margin-right:.18em;width:1.2em;height:1em}
-.project #start-app{display:inline-flex;align-items:center;justify-content:center;gap:21px;margin-top:31px;min-height:55px;padding:0 29px;border-radius:30px;background:var(--ink);color:white;font-size:17px;font-weight:600;transition:background .2s}
-#start-app:hover{background:#ab371f}
-.ensemble{aspect-ratio:536/428;position:relative;width:100%;isolation:isolate}
-.ensemble>*{position:absolute;display:block}
-.orbits{inset:0;width:100%}
-.sound{color:var(--coral);width:100%;top:33%;transform:rotate(-10deg)}
-.singer{border-radius:50%;box-shadow:0 0 0 6px var(--paper)}
-.singer.a{left:8%;top:24%;width:23%;transform:rotate(-9deg)}
-.singer.b{right:8%;top:35%;width:21%;transform:rotate(9deg)}
-.singer.c{top:60%;left:39%;width:26%;box-shadow:0 0 0 6px var(--paper),0 0 0 9px var(--coral)}
-.singer.d{width:15%;top:5%;left:53%;transform:rotate(-4deg)}
-.singer.e{width:12%;top:66%;left:14%;transform:rotate(-18deg)}
-.ensemble .talk{border-radius:50%;width:8%;aspect-ratio:1;display:grid;place-items:center;background:var(--coral);color:white;top:83%;left:58%;box-shadow:0 0 0 4px var(--paper)}
-.highlights{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding:38px 0 44px}
-.highlights section{padding:0 clamp(18px,3.6vw,52px)}
-.highlights section+section{border-left:1px solid var(--line)}
-.highlights section:first-child{padding-left:0}
-.highlights section:last-child{padding-right:0}
-.highlights .i{display:block;color:var(--coral)}
-.highlights h2{margin:16px 0 6px;font-size:21px;letter-spacing:-.025em}
-.highlights p{font-size:15px;line-height:1.6;color:#58584f;max-width:335px}
+.hero-links{display:flex;align-items:center;flex-wrap:wrap;white-space:nowrap;gap:clamp(16px,2.2vw,32px);margin-top:32px;font-size:16px}
+.project #start-app{gap:22px;min-height:56px;padding:0 27px;border-radius:32px;background:var(--ink);color:white;font-size:17px;transition:background .2s}
+.project #start-app:hover{background:var(--accent)}
+.read span{text-decoration:underline;text-decoration-color:#a7a59a;text-underline-offset:5px}
+.ensemble{display:block;width:100%;aspect-ratio:540/428}
+@media(prefers-reduced-motion:no-preference){
+  .levels path{transform-origin:362px 89px;animation:chat .55s ease-in-out 4 alternate}
+  .levels path+path{animation-delay:.24s}
+  @keyframes chat{50%{transform:scaleY(.5)}}
+}
+.highlights{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding:37px 0 41px;gap:5%}
+.highlights h2{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:21px;letter-spacing:-.025em}
+.highlights b{font-weight:650}
+.highlights .i{color:var(--accent)}
+.highlights p{font-size:15px;line-height:1.6;color:#55554d;text-wrap:pretty}
+.highlights code{display:block;margin-top:10px;font:600 14px/1.5 ui-monospace,monospace}
+.highlights code::before{content:"$ ";color:var(--accent)}
 .credits{border-top:1px solid var(--line);padding:20px 0 24px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--quiet)}
 .credits a{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:970px){
+  .hero-links{font-size:14px}
+  .project #start-app{font-size:16px;min-height:50px;padding:0 20px;gap:12px}
+  .highlights{gap:3%}
+  .highlights h2{font-size:18px;gap:7px}
+}
 @media(max-width:780px){
   .project header .wide{height:68px}
   .project .wide{width:min(89vw,540px)}
-  .hero{display:flex;flex-direction:column;gap:24px;padding:42px 0 32px}
+  .hero{display:flex;flex-direction:column;gap:34px;padding:37px 0 32px}
   .lead{width:100%}
-  .project h1{font-size:clamp(41px,12.3vw,69px);margin:17px 0 18px}
+  .project h1{font-size:clamp(34px,10.95vw,67px);margin:17px 0 18px}
+  html[lang=zh-CN] .project h1{font-size:clamp(40px,12.8vw,76px)}
   .intro-copy{width:100%;max-width:none;font-size:16px}
-  .kicker{font-size:14px}
-  .project #start-app{margin-top:22px;min-height:50px;padding:0 25px;font-size:16px}
+  .kicker{font-size:14px;gap:8px}
+  .hero-links{margin-top:23px;gap:6vw;font-size:15px}
   .ensemble{width:94%;max-width:390px}
-  .singer{box-shadow:0 0 0 4px var(--paper)}
-  .singer.c{box-shadow:0 0 0 4px var(--paper),0 0 0 6px var(--coral)}
-  .ensemble .talk{box-shadow:0 0 0 3px var(--paper)}
-  .highlights{display:block;padding:26px 0 30px}
-  .highlights section{padding:0 0 0 40px;position:relative}
-  .highlights section:first-child{padding-left:40px}
-  .highlights section+section{border-left:none;margin-top:26px}
-  .highlights .i{position:absolute;left:0;top:2px;width:22px}
-  .highlights h2{margin:0 0 4px;font-size:19px}
-  .highlights p{max-width:none;font-size:14px}
+  .highlights{display:block;padding:28px 0 33px}
+  .highlights section+section{margin-top:28px}
+  .highlights h2{margin:0 0 6px;font-size:19px;gap:10px}
+  .highlights p,.highlights code{padding-left:34px}
   .credits{font-size:12px}
 }
-@media(max-width:460px){
+@media(max-width:480px){
   .project header .wide{height:62px}
   .project .source{font-size:13px;gap:2px}
-  .project .actions{gap:12px}
-  .project .language{width:28px;justify-content:center}
-  .project .language svg:first-child{left:6px}
+  .project .actions{gap:9px}
+  .project .language{width:37px;justify-content:center}
+  .project .language svg:first-child{left:10px}
   .project .language svg:last-child{display:none}
-  .project .language #language{width:28px;padding:0;color:transparent}
+  .project .language #language{width:37px;padding:0;color:transparent}
   .project .language option{color:var(--ink)}
+}
+@media(max-width:380px){
+  .hero-links{gap:14px;font-size:14px}
+  .project #start-app{font-size:15px;gap:6px;padding:0 16px}
+}
+@media(max-width:345px){
+  .hero-links .read svg{display:none}
 }

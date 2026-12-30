@@ -47,7 +47,7 @@ async function page(path, host) {
 }
 
 function checkCard(meta, locale) {
-  const card = org + '/og-' + locale + '.png'
+  const card = (locale==='app' ? 'https://openclubspace.app' : org) + '/og-' + locale + '.png'
   expect(meta['og:image']).toBe(card)
   expect(meta['twitter:image']).toBe(card)
   expect(meta['twitter:card']).toBe('summary_large_image')
@@ -85,9 +85,34 @@ test('抓取规则指向包含两种语言的站点地图', async () => {
   const sitemap = await get('/sitemap.xml')
   expect(sitemap.type).toContain('xml')
   const urls = [...sitemap.body.toString().matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map(m => m[1])
-  for (const path of ['/','/zh/']) expect(urls).toContain(org + path)
+  for (const path of ['/','/zh/','/how-it-works/','/zh/how-it-works/']) expect(urls).toContain(org + path)
 })
 
-test('应用首页使用官网英文分享卡片', async () => {
-  checkCard((await page('/', 'openclubspace.app')).meta, 'en')
+test('应用首页使用免安装语音房分享卡片', async () => {
+  checkCard((await page('/', 'openclubspace.app')).meta, 'app')
+  const {type} = await get('/og-app.png','openclubspace.app')
+  expect(type).toBe('image/png')
 })
+
+for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
+  test('技术文章、实验数据、引用和语言版本 ' + locale, async () => {
+    const path = root + 'how-it-works/'
+    expect((await page(root)).anchors).toContain(path)
+    const {links,meta,json,anchors,text} = await page(path)
+    expect(links.canonical).toBe(org + path)
+    expect(links.en).toBe(org + '/how-it-works/')
+    expect(links['zh-Hans']).toBe(org + '/zh/how-it-works/')
+    expect(meta['og:type']).toBe('article')
+    expect(JSON.parse(json[0])['@type']).toBe('TechArticle')
+    checkCard(meta,'how-'+locale)
+    const {body} = await get(meta['og:image'].slice(org.length))
+    expect([body.readUInt32BE(16), body.readUInt32BE(20)]).toEqual([1200,630])
+    expect(text).toContain('94.82%')
+    expect(text).toContain('99.98%')
+    expect(text).not.toContain('{{')
+    const {body:html}=await get(path)
+    for (const link of anchors.filter(href=>href.startsWith('#'))) {
+      expect(html.toString()).toContain('id="' + link.slice(1) + '"')
+    }
+  })
+}

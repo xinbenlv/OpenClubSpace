@@ -38,30 +38,36 @@ h2 span{font-size:15px;font-weight:500;color:var(--quiet);margin-left:5px;letter
 .soft{background:#ffe6dc;color:var(--accent)}
 
 /* Enter by invitation or start a room. */
-.entrance{width:min(1040px,86vw);margin:auto;padding:54px 0;display:grid;grid-template-columns:60% 40%;align-items:center}
-.poster{padding-right:5vw}
-.poster h1{margin:24px 0;font-size:clamp(38px,4.5vw,57px)}
-.poster p{color:#56564e;font-size:16px}
-.illustration{position:relative;margin-top:48px}
-.illustration .wave{width:100%;display:block}
-.illustration .face{position:absolute;box-shadow:0 0 0 4px var(--paper)}
-.one{width:12%;top:2%;left:11%;transform:rotate(-8deg)}
-.two{width:14%;bottom:2%;left:56%;transform:rotate(8deg)}
-.three{width:8%;bottom:8%;left:28%;transform:rotate(-10deg)}
-.four{width:9%;top:0;right:12%;transform:rotate(12deg)}
-.ticket{border-left:1px solid var(--line);padding:23px 0 23px clamp(40px,5vw,75px)}
-.ticket h2{font-size:25px}
-.anon{gap:15px;margin:30px 0 25px}
+.entrance{width:min(1090px,89vw);margin:auto;padding:clamp(30px,6vh,84px) 0;display:grid;grid-template-columns:1fr min(44vw,462px);gap:6%;align-items:center}
+.poster{min-width:0}
+.poster h1{margin:16px 0 22px;font-size:clamp(52px,6.9vw,94px);letter-spacing:-.06em;line-height:1.01;white-space:pre-line}
+html[lang=zh-CN] .poster h1{font-size:clamp(50px,6.4vw,83px);line-height:1.18}
+.poster h1::first-line{color:var(--ink)}
+.entrance:has(#lobby-entry:not([hidden])) .poster h1{color:#c64123}
+.entrance:has(#lobby-entry[hidden]) .poster h1{font-size:clamp(36px,4.4vw,64px);line-height:1.15;letter-spacing:-.035em}
+.poster p{color:#51514a;font-size:clamp(17px,1.5vw,20px);max-width:430px;text-wrap:pretty}
+.illustration{margin-top:39px;display:flex;align-items:end;gap:1.25%;max-width:480px}
+.illustration .one{width:26%;transform:scaleX(-1)}
+.illustration .bubble{width:27%;color:var(--red);transform:translateY(-19%) rotate(-7deg)}
+.illustration .two{width:25%;border-radius:50% 50% 0 0}
+.illustration .three{width:18%;align-self:start}
+.ticket{background:#fffefa;border:1px solid #d9d7cd;box-shadow:0 4px 0 #e9e7de;border-radius:24px;padding:clamp(24px,3vw,39px);min-width:0}
+.ticket h2{font-size:25px;letter-spacing:-.03em}
+.anon{gap:14px;margin:22px 0 25px}
 .anon div{flex:1;min-width:0}
-#avatar{width:64px;border-radius:50%}
+#avatar{width:64px;border-radius:50%;flex:none}
 #avatar:hover{box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--red)}
-.swap{font-size:13px;white-space:nowrap;gap:5px;font-weight:550;min-height:44px}
+.swap{font-size:13px;white-space:nowrap;gap:5px;font-weight:600;min-height:44px}
 input{display:block;width:100%;font-size:17px;padding:6px 0;border-bottom:1px solid #cccac1;border-radius:0;font-weight:500}
 input:focus{outline:0;border-color:var(--accent);box-shadow:0 1px var(--accent)}
 input::placeholder{color:#77776e;font-weight:400}
 label{font-size:13px;color:var(--quiet)}
-.ticket .btn{width:100%;margin-top:29px}
-.privacy{font-size:12px;line-height:1.8;margin-top:15px;color:var(--quiet)}
+.ticket label{font-size:14px;font-weight:600;color:#494941}
+.ticket input{font-size:16px}
+.ticket input::placeholder{color:#6d6d64}
+.ticket .btn{width:100%;margin-top:22px;min-height:50px;font-size:16px}
+.privacy{font-size:13px;line-height:1.5;text-align:center;color:var(--quiet);text-wrap:balance}
+.privacy:not(:empty){margin-top:12px}
 #entry-error{color:var(--accent);margin-top:12px;overflow-wrap:anywhere}
 
 /* Speakers and audience. */
@@ -137,10 +143,18 @@ dialog .hint{font-size:13px;margin-top:18px}
  .wide{width:min(660px,89vw)}.intro{padding:25px 0}.intro .wave{width:30%}h1{font-size:30px}
  .split{display:block;margin-top:22px}.stage{padding:0 0 28px}aside{border:0;border-top:1px solid var(--line);padding:20px 0 0}
  .stage .grid{margin:0 -9px;row-gap:24px}.portrait{width:min(15vw,90px)}.rhead{margin-bottom:18px}
- header .wide{height:66px}.entrance{display:block;width:min(440px,87vw);padding:32px 0}
- .ticket{padding:24px 0 0;border:0;border-top:1px solid var(--line);margin-top:24px}.poster{padding:0}
- .illustration{margin-top:20px}.poster h1{font-size:clamp(28px,8.3vw,40px);margin:12px 0}.poster p{font-size:14px}
- .anon{margin:20px 0}.ticket .btn{margin-top:22px}
+ header .wide{height:66px}
+ .entrance{display:block;width:min(460px,90vw);padding:28px 0}
+ .poster{text-align:center}
+ .poster .meta{justify-content:center}
+ .entrance:has(#lobby-entry:not([hidden])) .meta{display:none}
+ .poster h1,.entrance:has(#lobby-entry[hidden]) .poster h1,html[lang=zh-CN] .poster h1{font-size:clamp(28px,8.6vw,44px);margin:0 0 10px;white-space:normal;line-height:1.16}
+ .poster .meta+h1{margin-top:6px}
+ .poster p{font-size:15px;margin:auto;text-wrap:balance}
+ .illustration{margin:21px auto 0;width:75%;max-width:265px}
+ .ticket{padding:22px;margin-top:21px;border-radius:19px}
+ .anon{margin:15px 0 19px;gap:11px}
+ .ticket .btn{margin-top:18px}
 }
 @media(max-width:620px){
  :root{--foot:70px}
@@ -162,9 +176,18 @@ dialog .hint{font-size:13px;margin-top:18px}
  footer .wide:has(.outline) .status{display:none}footer .wide:has(.outline){display:flex;justify-content:space-between}
  .tools{gap:8px}.tools:has(.outline) .btn{padding:0 13px;font-size:13px;min-width:0;gap:5px}
  .tools:has(.outline) svg{width:16px}
- .ticket h2{font-size:21px}#avatar{width:55px}.ticket .btn{min-height:49px}
+ .ticket h2{font-size:20px}#avatar{width:52px}
+ .ticket .btn{min-height:48px;font-size:15px}
+ .ticket{padding:18px}
+ .entrance{padding:18px 0 calc(24px + var(--safe))}
+ .privacy{font-size:12px}
+ .swap{font-size:12px}
 }
 @media(max-width:365px){
+ .ticket{padding:14px}
+ .ticket .anon{gap:8px}
+ .ticket #avatar{width:42px}
+ .ticket .swap svg{display:none}
  .intro .wave{width:23%;top:19px}.tools:has(.outline) .btn{padding:0 9px;font-size:12px}
  .status svg,.tools:has(.outline) svg{display:none}.stage .tile b{font-size:13px}.exit{gap:3px}.btn{min-width:0}
  dialog{padding:36px 20px 23px}
@@ -210,10 +233,12 @@ html[lang=en] h1{font-family:Georgia,"Songti SC",serif}
 }
 
 /* The shared lounge needs neither a topic nor an invitation. */
-#join-lobby{background:#e4f1e9;color:#245f4d;margin-top:0}
-#join-lobby:hover{background:#d2e9da}
-#join-lobby i{width:7px;height:7px;border-radius:50%;background:#2d8863}
-#lobby-note,.divider{color:var(--quiet);font-size:12px;text-align:center;margin-top:8px}
+#join-lobby{background:#be3e20;color:#fff;margin-top:0}
+#join-lobby:hover{background:#a43216}
+#join-lobby i{width:7px;height:7px;border-radius:50%;background:#fff}
+#lobby-entry:not([hidden])~#submit{background:none;color:var(--ink);border:1px solid #a8a79d}
+#lobby-entry:not([hidden])~#submit:enabled:hover{border-color:var(--ink);background:var(--paper)}
+#lobby-note,.divider{color:var(--quiet);font-size:12px;text-align:center;text-wrap:balance;margin-top:8px}
 .divider{display:flex;align-items:center;gap:10px;margin:20px 0 12px}
 .divider::before,.divider::after{content:"";height:1px;flex:1;background:var(--line)}
 .lobby .split{display:block}

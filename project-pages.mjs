@@ -1,40 +1,112 @@
-// 只用仓库里的模板和固定文案生成两份 HTML，不使用请求参数或房间数据。
-const template = await Bun.file(import.meta.dir + '/public/project.html').text()
-const home = 'https://openclubspace.org/'
+// 只渲染仓库内的固定模板。请求参数和房间数据不参与生成页面。
+const read = name => Bun.file(import.meta.dir + '/public/' + name).text()
+const home = 'https://openclubspace.org'
+const metadata = await read('metadata.html')
+// 应用会动态换头像。官网只内嵌实际用到的 SVG 符号。
+const art = await read('art.svg')
+function withArt(html, sheet) {
+  const svg = sheet.replace('<svg ', '<svg id="room-art" width="0" height="0" aria-hidden="true" style="position:absolute" ')
+  return html.replaceAll('/art.svg#','#').replace(/<body[^>]*>/, body => body + svg)
+}
+export const appPage = withArt(await read('index.html'), art)
+const project = await read('project.html')
+const subset = new HTMLRewriter().on('symbol', {element(node) {
+  if (!project.includes('/art.svg#' + node.getAttribute('id') + '"')) node.remove()
+}})
+const icons = await subset.transform(new Response(art)).text()
+const landing = withArt(project,icons).replace('{{metadata}}',metadata)
+const article = (await read('story.html')).replace('{{metadata}}',metadata)
+const experiment = await read('experiment.html')
+const revision = 'e513b9bd4cf904a95992a99ec9efed79a9bc7692'
+const sources = [
+  ["voice","public/app.mjs#L187-L224","音频采集和台上路由","Microphone and stage routing"],
+  ["mesh","public/mesh.mjs#L6-L13","STUN 和连接协商","STUN and connection setup"],
+  ["server","server.mjs#L94-L110","房间成员和人数上限","Room membership and limits"],
+  ["delay","public/diagnostics.mjs#L90-L132","起音延迟测量","Speech onset estimates"],
+  ["mix","public/processor.mjs#L1-L37","混音编码","Mix encoding"],
+  ["play","public/audio.mjs#L119-L154","播放缓冲","Playout buffer"],
+  ["relay","public/broadcast.mjs#L13-L91","中继选举、去重和签收","Relay selection, deduplication and receipts"],
+  ["model","lab/broadcast.md","两组实验的假设","Assumptions for both models"],
+  ["churn","lab/broadcast.csv#L26-L37","上游数量实验原始结果","Raw results by upstream count"],
+  ["join","lab/joined.csv#L14-L19","混合网络接入实验","Connection and delivery data"],
+  ["reproduce","lab/README.md","实验复现步骤","Reproduction guide"]
+]
 
-async function render(zh) {
-  const url = zh ? home + 'zh/' : home
-  const title = zh
-    ? 'OpenClubSpace｜Clubhouse 和 X Spaces 的开源替代品'
-    : 'OpenClubSpace – Open-source alternative to Clubhouse and X Spaces'
-  const description = zh
-    ? '打开链接就能参加公共语音厅，也可以邀请朋友开房聊天。OpenClubSpace 是 Clubhouse 和 X Spaces 的开源替代品。浏览器通过 WebRTC 直接传送语音，无需音频服务器。开源许可任选 MIT 或 Apache 2.0。'
-    : 'An open-source alternative to Clubhouse and X Spaces. Start a voice room in your browser with fully serverless WebRTC audio. Choose MIT or Apache 2.0.'
-  const image = home + (zh ? 'og-zh.png' : 'og-en.png')
+function references(zh) {
+  const date = zh ? '查阅于 2026-12-30' : 'fetched 2026-12-30'
+  return sources.map(([id,path,cn,en]) => {
+    const href = 'https://github.com/xinbenlv/OpenClubSpace/blob/' + revision + '/' + path
+    return '<li id="ref-' + id + '"><a href="' + href + '">' + (zh ? cn : en) +
+      '</a> · <time datetime="2026-12-30">' + date + '</time></li>'
+  }).join('\n')
+}
+
+function experimentCopy(zh) {
+  return zh ? {
+    experimentTitle:'同一批音频，允许多等五秒会怎样？',
+    five:'5 秒内', ten:'10 秒内', paths:'上游数', delivery:'按时送达', late:'超时或丢失',
+    conditions:'合成网络，三轮各 10,000 名已接通听众，每轮 45 秒。每个中继有 10% 的概率停转 15 秒。模型按每路 40 kbps、每块 250 毫秒计算，采用的编码与线上版本不同。', source:'实验数据'
+  } : {
+    experimentTitle:'What do five extra seconds buy?',
+    five:'5 seconds', ten:'10 seconds', paths:'Upstreams', delivery:'On time', late:'Late or lost',
+    conditions:'Three 45-second runs with 10,000 connected listeners each. Each relay had a 10% chance of pausing for 15 seconds. The model uses 40 kbps streams and 250 ms blocks, a different format from the live app.', source:'Raw data'
+  }
+}
+
+async function render(zh, story=false) {
   const lang = zh ? 'zh-CN' : 'en'
+  const root = zh ? '/zh/' : '/'
+  const suffix = story ? 'how-it-works/' : ''
+  const url = home + root + suffix
+  const title = story
+    ? (zh ? '十个人连麦，一万人怎么听？OpenClubSpace 的 WebRTC 中继设计'
+          : 'Ten people talking. Can 10,000 listen? WebRTC relays in OpenClubSpace')
+    : (zh ? 'OpenClubSpace｜Clubhouse 和 X Spaces 的开源替代品'
+          : 'OpenClubSpace – Open-source alternative to Clubhouse and X Spaces')
+  const description = story
+    ? (zh ? '台上通过 WebRTC 直连，听众转发混音。看看语音房如何减少延迟，为什么需要备用上游，以及一万名模拟听众的十秒送达率。'
+          : 'Explore direct WebRTC audio, browser mixing and volunteer relays. Compare delivery times in a simulation with 10,000 listeners.')
+    : (zh ? '为你的社区加个语音房。OpenClubSpace 是 Clubhouse 和 X Spaces 的开源替代品。浏览器通过 WebRTC 直接传送语音，无需搭建音频服务器。欢迎改造，许可任选 MIT 或 Apache 2.0。'
+          : 'An open-source alternative to Clubhouse and X Spaces. Add voice rooms to your community with fully serverless WebRTC audio. Choose MIT or Apache 2.0.')
+  const image = home + '/og-' + (story ? 'how-' : '') + (zh ? 'zh.png' : 'en.png')
   const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage', url, name:title, description, inLanguage:lang, image,
-    mainEntity: {
+    '@context':'https://schema.org', '@type':story ? 'TechArticle' : 'WebPage',
+    url, name:title, description, inLanguage:lang, image,
+    ...(story ? {
+      headline:title, datePublished:'2026-12-30', mainEntityOfPage:url,
+      author:{'@type':'Organization', name:'OpenClubSpace', url:home+'/'}
+    } : {mainEntity:{
       '@type':'WebApplication', name:'OpenClubSpace', url:'https://openclubspace.app/',
       applicationCategory:'CommunicationApplication', operatingSystem:'Any',
       inLanguage:['en','zh-Hans'], isAccessibleForFree:true,
       license:'https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE',
       sameAs:'https://github.com/xinbenlv/OpenClubSpace'
-    }
+    }})
   }
   const copy = {
     title, description, image, lang, url, schema:JSON.stringify(schema).replaceAll('<', '\\u003c'),
-    imageAlt:zh ? 'OpenClubSpace 开源语音房' : 'OpenClubSpace open-source voice rooms',
+    kind:story ? 'article' : 'website', enURL:home+'/'+suffix, zhURL:home+'/zh/'+suffix,
+    imageAlt:story ? title : zh ? 'OpenClubSpace 给你的社区加个语音房' : 'OpenClubSpace open-source voice rooms',
     locale:zh ? 'zh_CN' : 'en_US', alternate:zh ? 'en_US' : 'zh_CN',
     picker:zh ? '语言' : 'Language', selected:zh ? ' selected' : '',
-    otherPath:zh ? '/' : '/zh/', otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文'
+    otherPath:(zh ? '/' : '/zh/')+suffix, otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文',
+    articlePath:root+'how-it-works/', homePath:root,
+    back:zh ? '项目主页' : 'Project home', start:zh ? '启动应用' : 'Start app',
+    sourcesTitle:zh ? '资料与源码' : 'Sources and further reading',
+    ...experimentCopy(zh)
+  }
+  let template = landing
+  if (story) {
+    const content = await read(zh ? 'story-zh.html' : 'story-en.html')
+    template = article.replace('{{story}}',content)
+      .replace('{{experiment}}',experiment).replace('{{references}}',references(zh))
   }
   const html = template.replace(/{{(\w+)}}/g, (_, key) => {
     if (!Object.hasOwn(copy,key)) throw new Error('Missing project field ' + key)
     if (key==='schema') return copy.schema
     return copy[key].replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
   })
+  if (story) return html
   const page = new HTMLRewriter().on('[data-zh]', {element(node) {
     if (zh) node.setInnerContent(node.getAttribute('data-zh'))
     node.removeAttribute('data-zh')
@@ -42,8 +114,10 @@ async function render(zh) {
   return page.transform(new Response(html)).text()
 }
 
-// 仅启动时渲染一次。抓取器不必运行 JavaScript。
+// 启动时渲染一次。抓取器不必运行 JavaScript。
 export const projectPages = new Map([
   ['/project.html', await render(false)],
-  ['/project-zh.html', await render(true)]
+  ['/project-zh.html', await render(true)],
+  ['/how-it-works/', await render(false,true)],
+  ['/zh/how-it-works/', await render(true,true)]
 ])

@@ -8,8 +8,11 @@ const root = join(__dirname, '..', 'public')
 const read = file => readFileSync(join(root, file), 'utf8')
 const viewport = {width:1200, height:630}
 const copy = [
-  ['en', 'Open-source', 'voice rooms', 'An alternative to Clubhouse and X Spaces'],
-  ['zh-CN', '开源语音房，', '点开就能聊。', 'Clubhouse 和 X Spaces 之外的选择']
+  ['en', 'en', 'Open-source', 'voice rooms', 'An alternative to Clubhouse and X Spaces'],
+  ['zh', 'zh-CN', '给你的社区', '加个语音房。', 'Clubhouse 和 X Spaces 的开源替代品'],
+  ['app', 'en', 'One click.', 'Let’s talk.', 'No download. No signup. Just a link.'],
+  ['how-en', 'en', 'Ten voices.', '10,000 seats?', 'WebRTC relays in a simulated audience'],
+  ['how-zh', 'zh-CN', '十个人连麦，', '一万人听？', 'WebRTC 语音中继与万人仿真实验']
 ]
 
 const css = `
@@ -25,7 +28,7 @@ const css = `
 async function generate() {
   const browser = await chromium.launch({headless:true})
   try {
-    const page = await browser.newPage({offline:true, viewport, deviceScaleFactor:1})
+    const page = await browser.newPage({offline:true, reducedMotion:'reduce', viewport, deviceScaleFactor:1})
     const project = read('project.html')
     await page.setContent(`<!doctype html><meta charset="utf-8">
       <style>${read('style.css')}\n${read('project.css')}\n${css}</style>
@@ -41,7 +44,7 @@ async function generate() {
         document.body.append(component)
       }
     }, project)
-    for (const [lang,first,second,subtitle] of copy) {
+    for (const [key,lang,first,second,subtitle] of copy) {
       const fits = await page.evaluate(async ({lang,first,second,subtitle}) => {
         document.documentElement.lang = lang
         document.querySelector('h1 span').textContent = first
@@ -55,7 +58,7 @@ async function generate() {
       assert(fits, 'Check fonts or text width for '+lang)
       const png = await page.screenshot({type:'png', animations:'disabled'})
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[viewport.width,viewport.height])
-      const name = 'og-'+lang.slice(0,2)+'.png'
+      const name = 'og-'+key+'.png'
       writeFileSync(join(root,name),png)
       console.log(name,png.length,'bytes')
     }

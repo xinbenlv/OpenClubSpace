@@ -1,5 +1,5 @@
 // OpenClubSpace 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
-import { projectPages } from './project-pages.mjs'
+import { appPage, projectPages } from './project-pages.mjs'
 import { lobby, lobbyLimit } from './public/lobby.mjs'
 import { verify } from './public/control.mjs'
 
@@ -44,17 +44,17 @@ async function serve(path, origin, head) {
   if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
   if (path === '/') path = '/index.html'
   const project = projectPages.get(path)
-  if (!project && !/^\/(?:index\.html|(?:style|project)\.css|og-(?:en|zh)\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|og-(?:app|(?:how-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
     return new Response(null, { status: 404 })
-  const file = project ?? Bun.file(import.meta.dir + '/public' + path)
-  if (!project && !(await file.exists())) return new Response(null, { status: 404 })
+  const file = project ?? (path === '/index.html' ? appPage : Bun.file(import.meta.dir + '/public' + path))
+  if (typeof file !== 'string' && !(await file.exists())) return new Response(null, { status: 404 })
   const type = { html:'text/html', css:'text/css', mjs:'text/javascript', svg:'image/svg+xml',
     png:'image/png', txt:'text/plain', xml:'application/xml' }
-  const ext = path.split('.').pop()
+  const ext = project ? 'html' : path.split('.').pop()
   const websocket = origin.replace(/^http/, 'ws')
   return new Response(head ? null : file, { headers: {
       'Content-Type': type[ext] + (ext === 'png' ? '' : '; charset=utf-8'),
-      ...(project ? {'Content-Language':path === '/project-zh.html' ? 'zh-CN' : 'en'} : {}),
+      ...(project ? {'Content-Language':path.startsWith('/zh/') || path === '/project-zh.html' ? 'zh-CN' : 'en'} : {}),
       'Cache-Control': 'no-cache',
       'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
         + "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; "
@@ -133,11 +133,15 @@ export function startServer({
           return Response.redirect('https://openclubspace.org/zh/' + url.search, 308)
         if (url.pathname === '/') url.pathname = '/project.html'
         if (url.pathname === '/zh/') url.pathname = '/project-zh.html'
+      } else if (!local && (url.pathname === '/how-it-works/' || url.pathname === '/zh/how-it-works/')) {
+        return Response.redirect('https://openclubspace.org' + url.pathname + url.search, 308)
       } else if (url.pathname === '/sitemap.xml') {
         return new Response(null, {status:404})
       } else if (url.pathname === '/robots.txt') {
         return new Response(req.method==='HEAD' ? null : 'User-agent: *\nAllow: /\n', {headers:{'Content-Type':'text/plain; charset=utf-8'}})
       }
+      if (url.pathname.endsWith('/how-it-works') && projectPages.has(url.pathname+'/'))
+        return Response.redirect(origin + url.pathname + '/' + url.search, 308)
       if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD')
       if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
       if (req.method !== 'GET' || req.headers.get('upgrade')?.toLowerCase() !== 'websocket')

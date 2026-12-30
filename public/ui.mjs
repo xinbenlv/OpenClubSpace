@@ -4,17 +4,7 @@ import { language, setLanguage, t, connectionsLabel, speakingLabel } from './i18
 const el = id => document.getElementById(id)
 const panel = el('panel')
 // Reuse a single inline symbol sheet so activity changes never blank avatars.
-let sprite='/art.svg'
-try {
-  const sheet=await (await fetch(sprite)).text()
-  const svg=new DOMParser().parseFromString(sheet,'image/svg+xml').documentElement
-  if (svg.localName==='svg') {
-    svg.setAttribute('aria-hidden','true')
-    svg.style.cssText='position:absolute;width:0;height:0;overflow:hidden'
-    document.body.prepend(document.importNode(svg,true))
-    sprite=''
-  }
-} catch {}
+const sprite=document.getElementById('room-art') ? '' : '/art.svg'
 const escape = value => String(value).replace(/[&<>"']/g, c =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c])
 const icon = (id,size=19) => `<svg aria-hidden="true" class="i" width="${size}" height="${size}" viewBox="0 0 24 24"><use href="${sprite}#i${id}"/></svg>`
