@@ -13,7 +13,7 @@ const host = await link(owner,phone)
 const visitor = await link(guest,tablet)
 const text = JSON.stringify(['join','challenge','room',owner.id])
 
-test('原生签名仍直接绑定原文，设备授权只含公开信息',async () => {
+test('root signatures bind the original message and device grants contain only public information',async () => {
   const sig = await sign(owner,text)
   assert.equal(sig.length,86)
   assert.equal(validSignatureShape(sig),true)
@@ -30,7 +30,7 @@ test('原生签名仍直接绑定原文，设备授权只含公开信息',async 
   assert.equal(await verify(owner.id,text,record.grant),false)
 })
 
-test('设备授权要求有效公钥、匹配的原生根身份，拒绝二次授权',async () => {
+test('require valid keys and the matching root identity and reject further delegation',async () => {
   const raw = Buffer.alloc(65)
   raw[0] = 4
   const invalid = raw.toString('base64url')
@@ -46,7 +46,7 @@ test('设备授权要求有效公钥、匹配的原生根身份，拒绝二次�
     assert.equal(await validDeviceGrant(record),false)
 })
 
-test('同一设备关联两个根身份，签名绑定原文和具体根身份',async () => {
+test('signatures from a device linked to two roots bind the message to the correct root',async () => {
   const other = await link(guest,phone)
   const sig = await sign(structuredClone(host),text)
   const [device,grant,message] = sig.split('.')
@@ -70,7 +70,7 @@ test('同一设备关联两个根身份，签名绑定原文和具体根身份',
   }
 })
 
-test('房间按根身份管理麦位，原设备可以接续已关联设备的操作',async () => {
+test('assign stage seats by root identity and let the original device resume after a linked device',async () => {
   const make = me => createControl({room:'room',owner:owner.id,me})
   const room = make(host), side = make(visitor)
   await assert.rejects(side.act('invite',phone.id))
@@ -89,7 +89,7 @@ test('房间按根身份管理麦位，原设备可以接续已关联设备的�
   await assert.rejects(side.act('invite',phone.id))
 })
 
-test('原生和关联设备可以混合分享，最长标题与四层设备签名仍在链接长度上限内',async () => {
+test('mixed-device invitations fit the link limit with the longest title and four signed hops',async () => {
   const mixed = await extend(visitor,await extend(owner,await issue(owner,'旧链接')))
   assert.equal(await validate(mixed),true)
   let ticket = await issue(host,'🎙'.repeat(40))

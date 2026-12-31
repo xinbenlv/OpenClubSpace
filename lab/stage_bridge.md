@@ -1,41 +1,47 @@
-# 一名浏览器用户能否为台上两对嘉宾转发音频？
+# Can one browser relay audio for two pairs of speakers?
 
-[逐组数据](stage_bridge.csv) 来自纯代码推演。运行 `python3 stage_bridge.py` 重建结果。每个场景模拟 3 轮，每轮 30 秒。假设各条链路已经建立，不使用 TURN。模拟仅衡量容量和时间，不验证组网成功率。
+The [results by scenario](stage_bridge.csv) come from an offline simulation. Run `python3 stage_bridge.py` to regenerate this page and the results. Each scenario runs three times for 30 seconds per run. The model assumes that all links are already established and that no endpoint uses TURN. It measures capacity and timing only. It does not estimate the probability of establishing connections.
 
-## 每端上行账本
+## Uplink budget per endpoint
 
-十人全开麦。每条音频每帧 20 ms，Opus 32 kbps 加上每包 60 字节开销，每方向 56 kbps。每对占两个方向。中继借用同一份源音频，逐包转发，不做重新编码。
+All ten speakers have open microphones. Each 20 ms frame carries Opus audio at 32 kbps. Adding 60 bytes of overhead per packet brings the rate to 56 kbps in each direction. Each pair sends audio in both directions. A relay forwards the original audio packet by packet without re-encoding it.
 
-| 角色 | 主动发送方每人上行 kbps | 节点自身语音 kbps | 转发 kbps | 节点合计 kbps | 若另发九路混音 |
+| Node role | Each source (kbps) | Node's own voice (kbps) | Forwarding (kbps) | Node total (kbps) | Total with nine extra copies of the mix (kbps) |
 |---|---:|---:|---:|---:|---:|
-| 全直连嘉宾 | 504 | 504 | 0 | 504 | 864 |
-| 嘉宾代转一对 | 448 | 504 | 112 | 616 | 976 |
-| 嘉宾代转两对 | 448 | 504 | 224 | 728 | 1,088 |
-| 独立听众代转一对 | 504 | 0 | 112 | 112 | 472 |
-| 独立听众代转两对 | 504 | 0 | 224 | 224 | 584 |
+| Speaker with all direct links | 504 | 504 | 0 | 504 | 864 |
+| Speaker relaying for one pair | 448 | 504 | 112 | 616 | 976 |
+| Speaker relaying for two pairs | 448 | 504 | 224 | 728 | 1,088 |
+| Dedicated listener relaying for one pair | 504 | 0 | 112 | 112 | 472 |
+| Dedicated listener relaying for two pairs | 504 | 0 | 224 | 224 | 584 |
 
-主动发送方指需要互通的一对嘉宾中的任一人，两对共四人，彼此不重叠。嘉宾中继原已收到其余九人音频，主动发送方取消失效的直连后只需发八份。独立听众中继需要一份专门上游，替代失效的直连，主动发送方仍发九份。另发九路假定混音已就绪，每路 40 kbps 含开销，表中只做加法估算，未叠加进时序仿真。独立听众若仅收到部分嘉宾原声，还需要另取完整混音。
+A source is either speaker in a pair that needs to exchange audio. Two pairs involve four distinct speakers. A speaker acting as a relay already receives audio from the other nine speakers. Each source can therefore drop its failed direct link and send only eight copies. A dedicated listener needs a separate upstream feed to replace that direct link, so each source still sends nine copies.
 
-## 预先建好的每跳都采用相同的蜂窝合成参数
+The last column assumes that a mix is already available and adds nine streams at 40 kbps each, including overhead. This is a bandwidth estimate only. The timing simulation excludes these extra streams. A listener who receives individual audio feeds from only some speakers still needs a separate feed of the full mix.
 
-每跳独立增加 80 ms 固定延迟、均值 26 ms 的指数抖动和 0.8% 丢包。采集编码 30 ms，终端解码输出 15 ms。源端每帧随机选取目标副本在整批中的位置。各发送端均可在 20 ms 内发完原始副本。中继收到后增加 3 ms 处理，与自身九路语音共享一条 600 ms 上限的先进先出队列，队满丢新包。
+## Timing with the same synthetic cellular conditions on each hop
 
-| 容量 kbps | 节点角色 | 对数 | 节点负载 kbps | 就绪 P95 ms | 400 ms % | 2 s % | 节点自身语音 400 ms % |
+Each hop independently adds 80 ms of fixed delay, exponentially distributed jitter with a mean of 26 ms and 0.8% packet loss. Capture and encoding take 30 ms. Decoding and output at the destination take 15 ms. For each frame, the source randomly chooses the position of the target copy in the outgoing batch. Each source can transmit all its original copies within 20 ms.
+
+The relay spends 3 ms processing each incoming packet. Forwarded packets share a first-in, first-out queue with the nine copies of the relay's own voice when the relay is a speaker. The queue drops new packets if they would exceed the 600 ms limit.
+
+| Uplink capacity (kbps) | Node role | Pairs | Node load (kbps) | Ready P95 (ms) | By 400 ms (%) | By 2 s (%) | Node's own voice by 400 ms (%) |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 512 | 直连对照 | 2 | 504 | 214 | 99.28 | 99.29 | 99.16 |
-| 512 | 嘉宾中继 | 1 | 616 | 930 | 1.84 | 91.76 | 4.32 |
-| 512 | 嘉宾中继 | 2 | 728 | 933 | 0.94 | 89.31 | 2.26 |
-| 512 | 听众中继 | 1 | 112 | 344 | 97.66 | 98.43 | — |
-| 512 | 听众中继 | 2 | 224 | 344 | 97.71 | 98.45 | — |
-| 768 | 直连对照 | 2 | 504 | 210 | 99.29 | 99.29 | 99.16 |
-| 768 | 嘉宾中继 | 1 | 616 | 344 | 97.58 | 98.43 | 99.16 |
-| 768 | 嘉宾中继 | 2 | 728 | 346 | 97.66 | 98.45 | 99.16 |
-| 768 | 听众中继 | 1 | 112 | 339 | 97.67 | 98.43 | — |
-| 768 | 听众中继 | 2 | 224 | 339 | 97.79 | 98.45 | — |
-| 1024 | 直连对照 | 2 | 504 | 208 | 99.29 | 99.29 | 99.16 |
-| 1024 | 嘉宾中继 | 1 | 616 | 339 | 97.66 | 98.43 | 99.16 |
-| 1024 | 嘉宾中继 | 2 | 728 | 340 | 97.83 | 98.45 | 99.16 |
-| 1024 | 听众中继 | 1 | 112 | 337 | 97.71 | 98.43 | — |
-| 1024 | 听众中继 | 2 | 224 | 337 | 97.86 | 98.45 | — |
+| 512 | Direct baseline | 2 | 504 | 214 | 99.28 | 99.29 | 99.16 |
+| 512 | Speaker relay | 1 | 616 | 930 | 1.84 | 91.76 | 4.32 |
+| 512 | Speaker relay | 2 | 728 | 933 | 0.94 | 89.31 | 2.26 |
+| 512 | Listener relay | 1 | 112 | 344 | 97.66 | 98.43 | — |
+| 512 | Listener relay | 2 | 224 | 344 | 97.71 | 98.45 | — |
+| 768 | Direct baseline | 2 | 504 | 210 | 99.29 | 99.29 | 99.16 |
+| 768 | Speaker relay | 1 | 616 | 344 | 97.58 | 98.43 | 99.16 |
+| 768 | Speaker relay | 2 | 728 | 346 | 97.66 | 98.45 | 99.16 |
+| 768 | Listener relay | 1 | 112 | 339 | 97.67 | 98.43 | — |
+| 768 | Listener relay | 2 | 224 | 339 | 97.79 | 98.45 | — |
+| 1024 | Direct baseline | 2 | 504 | 208 | 99.29 | 99.29 | 99.16 |
+| 1024 | Speaker relay | 1 | 616 | 339 | 97.66 | 98.43 | 99.16 |
+| 1024 | Speaker relay | 2 | 728 | 340 | 97.83 | 98.45 | 99.16 |
+| 1024 | Listener relay | 1 | 112 | 337 | 97.71 | 98.43 | — |
+| 1024 | Listener relay | 2 | 224 | 337 | 97.86 | 98.45 | — |
 
-表中关注需要互通的两人或四人，直连对照取同样四人。P95 只统计到达帧最早可播放的时间。两个截止送达率均含丢包，固定播放时早到的帧还要等到播放点。末列只统计节点自身的九份语音，直连行用另一名正常嘉宾作为对照。未模拟浏览器编解码性能、流控、接力重连、移动端后台挂起、链路相关性、鉴权和密钥分配。中继只做盲转的前提是实现可转发的音频帧协议。下行假定充足。两条空闲直连链路可以组成两跳路径，不代表任意两人都能找到共同中继。
+The timing results cover the two or four speakers in the pairs under study. The direct baseline uses the same four speakers. Ready P95 is the 95th percentile of the earliest possible playout time for received frames. Both deadline percentages include lost packets in the denominator. With fixed playout, early frames wait for their scheduled time. The last column covers only the nine copies of the node's own voice. The direct baseline uses another speaker with ordinary direct links for that comparison.
+
+The model assumes sufficient downlink capacity. It omits browser codec performance, flow control, reconnection after relay handoff, mobile background suspension, correlations between links, authentication and key distribution. Forwarding audio without decoding it requires a protocol that lets a relay pass on audio frames unchanged. Two available direct links can form a two-hop path, but an arbitrary pair of speakers may have no relay in common.

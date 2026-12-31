@@ -1,36 +1,36 @@
-# 同一分支的正常签收会受损吗？
+# What happens to legitimate receipts in an overloaded branch?
 
-本实验只模拟一个参与者本地的控制任务队列。所有负载、分支和身份均为虚构计数。实验不访问网络，不处理真实报文，结果不能解释为音频送达率、真实吞吐量或安全保证。
+This experiment models the local control queue of a single participant. All workloads, branches and identities are synthetic. It uses no network connections or real messages. The results measure queue completion only. They cannot establish audio delivery rates, real throughput or security guarantees.
 
-## 分支轮转提高了整体完成率，也加重了同分支误伤
+## Round-robin scheduling across branches improves overall completion but can hurt the busiest branch
 
-在以下比例中，分母始终包括所有正常签收任务，含限额拒绝和超时。最后两列只看第三种策略，按异常负载所在分支拆分正常任务。空白分组没有样本。所有数值均为百分比。
+Completion rates count every legitimate receipt job in the group, even those rejected by a quota or left to expire. The last two columns break down the third policy by whether a branch also carries excess load. A dash indicates a group with no samples. All values are percentages.
 
-| 合成负载 | 先到先服务 | 每身份限额 | 限额加分支轮转 | 同分支正常签收 | 其他分支正常签收 |
+| Synthetic workload | FIFO | Per-identity quota | Quota and round robin across branches | Affected branches | Other branches |
 |---|---:|---:|---:|---:|---:|
-| 均衡基线 | 100.000 | 100.000 | 100.000 | — | 100.000 |
-| 正常分支不均 | 100.000 | 100.000 | 100.000 | — | 100.000 |
-| 正常集中签收 | 100.000 | 66.667 | 66.667 | — | 66.667 |
-| 异常集中于一身份 | 44.247 | 100.000 | 100.000 | 100.000 | 100.000 |
-| 异常集中于一分支 | 44.247 | 44.247 | 90.152 | 21.217 | 100.000 |
-| 异常分布于四分支 | 44.247 | 44.247 | 66.533 | 33.067 | 100.000 |
-| 异常分布于所有分支 | 44.247 | 44.247 | 44.256 | 44.256 | — |
+| Balanced baseline | 100.000 | 100.000 | 100.000 | — | 100.000 |
+| Uneven branch sizes | 100.000 | 100.000 | 100.000 | — | 100.000 |
+| Bursts of legitimate receipts | 100.000 | 66.667 | 66.667 | — | 66.667 |
+| Excess load from one identity | 44.247 | 100.000 | 100.000 | 100.000 | 100.000 |
+| Excess load in one branch | 44.247 | 44.247 | 90.152 | 21.217 | 100.000 |
+| Excess load across four branches | 44.247 | 44.247 | 66.533 | 33.067 | 100.000 |
+| Excess load across all branches | 44.247 | 44.247 | 44.256 | 44.256 | — |
 
-当多身份异常集中于一分支时，分支轮转让其他七个分支完成全部 42 项正常任务，剩余 22 个处理名额由同分支的 6 项正常签收与 96 项异常任务竞争。该分支正常完成率从先到先服务的 43.49% 降至 21.22%。总体平均值掩盖了这部分代价。若异常在所有分支均匀分布，分支轮转几乎没有收益。
+When many identities generate excess load in a single branch, round-robin scheduling completes all 42 legitimate jobs from the other seven branches. Within the affected branch, 6 legitimate receipts and 96 excess jobs compete for the remaining 22 slots. Completion of legitimate receipts in that branch drops from 43.49% under FIFO to 21.22% under round robin. The overall average hides this cost. When excess work spreads evenly across all branches, round robin offers almost no benefit.
 
-即使没有异常，硬性限额也可能误伤集中签收的正常人。模拟不允许顺延，不能据此选定实际限额。建议单独记录每个分支的正常签收率，并在后续实验对比可积累的突发额度与过期任务合并。信誉系统不宜把本地队列丢弃的签收直接判为对方没有转发。
+Even without excess load, a hard quota can penalize people who submit several legitimate receipts at once. Jobs cannot carry over to the next window in this simulation, so the results cannot determine a suitable production quota. Track legitimate receipt completion by branch. Future experiments could compare two approaches. One banks unused quota for bursts. The other combines expired jobs. A reputation system should avoid treating a locally discarded receipt as evidence that a peer failed to forward data.
 
-## 队列怎样消耗处理预算？
+## How does the queue spend its processing budget?
 
-- 每种情形运行 2,000 个独立排队窗口，使用种子 614，三种策略复用相同的窗内随机到达顺序。每窗有 64 单位预算，每项成本相同，窗口结束后剩余任务过期，不重试。实验忽略分类与限额检查本身的成本。
-- 正常任务每窗固定 48 项。默认 8 个分支，每支 6 位正常人各签收一次。正常分支不均档改为一支 20 位、其余各 4 位。正常集中签收档改为每支 2 位，每位 3 项。
-- 异常情形额外加入 96 项等成本工作，分别记在一个身份，或均匀记在 96 个身份。多身份情形分别覆盖 1、4、8 个分支。调度器只读取分支、身份及顺序，事后统计才使用任务标签。
-- 先到先服务按到达顺序分配 64 个名额。第二种策略先保留每身份的前两项。第三种策略在第二种基础上按分支逐个轮转，每轮每个非空分支取队首一项，跳过空分支，借用闲置名额。每窗轮换起始分支。
-- 所有正常任务的总分母均为 96,000。单一异常分支内有 12,000 项正常签收。结果表另列异常任务占总预算比例、限额拒绝总数和过期总数。程序检查容量、任务守恒、无异常基线及单分支隔离。
+- Each scenario runs for 2,000 independent windows with seed 614. All three policies use the same randomized arrival order within each window. Each window has a budget of 64 units and every job costs one unit. Unfinished jobs expire at the end of the window without retries. The model ignores the cost of classification and quota checks.
+- Each window contains 48 legitimate jobs. By default, each of 8 branches has 6 participants who each submit one receipt. With uneven branch sizes, one branch has 20 participants and the other seven have 4 each. In the burst scenario, each branch has 2 participants who each submit 3 receipts.
+- Scenarios with excess load add 96 jobs of the same cost. Either a single identity generates them all, or 96 identities generate one each across 1, 4 or 8 branches. The scheduler sees only branch, identity and arrival order. The analysis uses job labels only after scheduling.
+- First in, first out (FIFO) assigns the 64 slots in arrival order. The second policy keeps only the first two jobs per identity before applying FIFO. The third applies the same quota, then serves the first job from each nonempty branch in turn. It skips empty branches and redistributes unused slots. The starting branch rotates each window.
+- Each scenario has 96,000 legitimate jobs per policy. When excess load affects one branch, that branch has 12,000 legitimate receipts. The results also report the share of the total budget spent on excess jobs, the total number of quota rejections and the number of expired jobs. The script checks capacity limits, accounts for every job, verifies the baseline without excess work and tests whether the other branches stay isolated when one branch is overloaded.
 
-## 如何复现？
+## Reproducing the results
 
-在 [脚本](control.py) 所在目录运行以下命令。程序只依赖 Python 3 标准库，输出并覆盖 [结果表](control.csv)。
+Run the following command from the directory containing the [script](control.py). It uses only the Python 3 standard library and overwrites the [results](control.csv).
 
 ```sh
 python3 -B control.py

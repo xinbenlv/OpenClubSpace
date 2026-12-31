@@ -37,19 +37,19 @@ class Case:
     def load(self):
         return self.packet_bits * (N-1) / FRAME
 
-cell = Case("蜂窝基线")
+cell = Case("Cellular baseline")
 cases = [
-    Case("良好", uplink=3000, base=35, mean_jitter=8, loss=.001, playout=180),
+    Case("Good network", uplink=3000, base=35, mean_jitter=8, loss=.001, playout=180),
     cell,
-    replace(cell, name="IPv6 包头", overhead=80, uplink=512),
-    replace(cell, name="全员 TURN/TLS", overhead=98, base=125, mean_jitter=18,
+    replace(cell, name="IPv6 headers", overhead=80, uplink=512),
+    replace(cell, name="TURN/TLS for all endpoints", overhead=98, base=125, mean_jitter=18,
             turn_tcp=True, loss=.003, playout=380),
-    replace(cell, name="单端双向断网 1.5 秒", blackout=1500),
-    replace(cell, name="单端上行受限", weak=384),
-    *(replace(cell, name=f"全员 {u}k", uplink=u) for u in (320,384,448,480,504,512,640)),
-    replace(cell, name="384k 短队列", uplink=384, queue_limit=60),
-    replace(cell, name="384k 降至 20k", uplink=384, kbps=20),
-    replace(cell, name="384k 降至 16k", uplink=384, kbps=16),
+    replace(cell, name="1.5 s bidirectional outage at one endpoint", blackout=1500),
+    replace(cell, name="One constrained uplink", weak=384),
+    *(replace(cell, name=f"All uplinks at {u} kbps", uplink=u) for u in (320,384,448,480,504,512,640)),
+    replace(cell, name="384 kbps uplink with a short queue", uplink=384, queue_limit=60),
+    replace(cell, name="384 kbps uplink with 20 kbps Opus", uplink=384, kbps=20),
+    replace(cell, name="384 kbps uplink with 16 kbps Opus", uplink=384, kbps=16),
 ]
 def percentile(hist):
     target = math.ceil(.95 * sum(hist.values()))
@@ -148,20 +148,20 @@ if __name__ == '__main__':
         w=csv.DictWriter(handle,fieldnames=list(rows[0]),lineterminator='\n')
         w.writeheader()
         w.writerows(rows)
-    intro = """# 十人全互连语音仿真
+    intro = """# Full-mesh voice simulation with ten speakers
 
-所有参数均为合成假设。脚本没有采集真实设备、运营商或浏览器数据。运行 `python3 stage.py` 可重建本页和 [逐组结果](stage.csv)。脚本只依赖 Python 标准库。
+The simulation uses synthetic parameters. It collects no data from devices, network operators or browsers. Run `python3 stage.py` to regenerate this page and the [results by scenario and seed](stage.csv). The script uses only the Python standard library.
 
-## 如何读表
+## How to read the results
 
-每种情景模拟 3 次，每次 30 秒，种子为 7、59、313。10 人同时连续发语音，共 45 对、90 个方向。每组统计 405,000 次单帧单向投递。各情景使用相同种子，便于配对比较。
+Each scenario runs three times for 30 seconds using seeds 7, 59 and 313. All ten speakers transmit continuously. The 45 pairs have 90 directed paths. Across the three runs, each scenario covers 405,000 attempts to deliver one frame in one direction. Reusing the same seeds across scenarios allows paired comparisons.
 
-- **就绪 P95** 统计成功到达的帧，含采集、编解码、排队、传播和设备开销。丢失帧不计入 P95，必须同时查看送达率。
-- **固定播放** 表示预设的总延迟，含抖动缓冲。按时的帧等到指定时间播放，晚帧直接丢弃。固定播放列给出毫秒数和按时播放百分比。
-- **400 ms、2 s** 分别模拟改用这两个截止时间的理想送达率，分母均含所有丢包和断网的帧。2 s 结果不能恢复已经在固定播放时错过的声音。
-- **最差** 分别在 90 个方向中取最低送达率。**最长缺口** 取所有试验中单方向连续错过 400 ms 的最长时段。未模拟听感上的丢包掩蔽。
+- **Ready P95** is the 95th percentile of the time until a received frame is ready to play. It includes capture, encoding, queuing, propagation, decoding and device overhead. Lost frames do not enter this percentile, so always check the delivery rates as well.
+- **Fixed playout** gives the target end-to-end delay in milliseconds, including the jitter buffer, and the percentage of frames that play on time. Early frames wait for the scheduled playout time. The receiver discards late frames.
+- **400 ms and 2 s** show the percentage of frames that would meet each alternative deadline under ideal scheduling. Both denominators include all lost frames, including those lost during outages. The 2 s result cannot recover audio that already missed its fixed playout time.
+- **Worst path** gives the lowest delivery rate across the 90 directed paths for each deadline. **Longest gap** is the longest stretch of consecutive misses at the 400 ms deadline on any one path in any run. The model does not simulate the audible effects of packet loss concealment.
 
-| 情景 | 需求 kbps | 就绪 P95 ms | 固定播放 ms / % | 400 ms % | 2 s % | 最差 400 ms % | 最差 2 s % | 最长缺口 ms |
+| Scenario | Offered load (kbps) | Ready P95 (ms) | Fixed playout (ms / %) | By 400 ms (%) | By 2 s (%) | Worst path at 400 ms (%) | Worst path at 2 s (%) | Longest gap (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 """
     table = [
@@ -173,14 +173,14 @@ if __name__ == '__main__':
     ]
     notes = """
 
-## 模型与限制
+## Model and limitations
 
-每人每 20 ms 生成九份同帧副本，随机轮换首个收件人。每人的九份副本共用一个先进先出上行队列。若预计离队时间超过队列上限，队列丢弃新包。默认上限 600 ms，另测 60 ms。模型假定下行充足。
+Every 20 ms, each sender creates nine copies of one frame and randomly selects the first recipient in cyclic order. All nine copies share one first-in, first-out (FIFO) uplink queue. The queue drops a new packet if its projected time in the queue, including transmission, exceeds the limit. The default limit is 600 ms. A separate scenario tests 60 ms. The model assumes sufficient downlink capacity.
 
-- Opus 按固定 32 kbps 模拟，每帧 80 字节。IPv4、UDP、RTP、扩展和认证分别假定 20、8、12、10、10 字节。每端上行需求为 9 × 50 × 140 × 8 = 504,000 bit/s。IPv6 假定多 20 字节。TURN/TLS 假定单帧单记录，共 98 字节开销，含 IPv4 20、TCP 20、TLS 22、TURN 4、RTP 12、扩展 10、认证 10。未计链路层和控制包。
-- 采集与编码 30 ms，解码与输出 15 ms。单程网络时间为固定值加独立指数抖动。良好情景上行 3,000 kbps，网络 35 + 均值 8 ms，随机丢包 0.1%。蜂窝基线上行 1,024 kbps，网络 80 + 均值 26 ms，随机丢包 0.8%。
-- 全员 TURN/TLS 假定上行 1,024 kbps，网络 125 + 均值 18 ms，后续路径残余丢包 0.3%。每包另有 0.25% 概率停顿 160 ms，同方向后续包须等前包到达。模型只近似队头阻塞。基线和 TURN 的丢包假设不同，不能据此推断谁更可靠。
-- 其余情景沿用蜂窝参数。IPv6 设上行 512 kbps。单端受限指终端 0 上行 384 kbps。断网情景强制丢弃第 12 至 13.5 秒间生成的全部涉及终端 0 的包，随后立即恢复。各组上行数值见 CSV。
-- 这是固定负荷排队压力测试。504 kbps 的临界值只适用于这里的理想恒定负荷。短队列能减少积压，但无法弥补持续带宽缺口。降码率情景只比较负载，不评估音质。脚本未模拟 WebRTC 自适应、重传、静音抑制、前向纠错、设备耗电、无线切换重连、ICE 失败和下行竞争。十人设备是否达标仍需真机实测。
+- **Packet size.** At a constant Opus rate of 32 kbps, each frame contains 80 bytes of audio. The model adds 20 bytes for IPv4, 8 for UDP, 12 for RTP, 10 for extensions and 10 for authentication. Each endpoint needs 9 × 50 × 140 × 8 = 504,000 bit/s of uplink capacity. IPv6 adds 20 bytes per packet. TURN/TLS uses one record per frame with 98 bytes of overhead. That includes 20 bytes for IPv4, 20 for TCP, 22 for TLS, 4 for TURN, 12 for RTP, 10 for extensions and 10 for authentication. The model excludes link-layer overhead and control packets.
+- **Timing.** Capture and encoding take 30 ms. Decoding and output take 15 ms. Each one-way network delay combines a fixed delay with an independent sample of exponentially distributed jitter. The good network scenario uses a 3,000 kbps uplink, 35 ms of fixed delay, 8 ms of mean jitter and 0.1% random packet loss. The cellular baseline uses a 1,024 kbps uplink, 80 ms of fixed delay, 26 ms of mean jitter and 0.8% random packet loss.
+- **TURN/TLS for all endpoints.** Each endpoint has a 1,024 kbps uplink. The path adds 125 ms of fixed delay, 18 ms of mean jitter and 0.3% residual loss downstream. Each packet also has a 0.25% chance of stalling for 160 ms. Subsequent packets in the same direction must wait for the preceding packet to arrive. This only approximates head-of-line blocking. The baseline and TURN scenarios assume different loss rates, so the results cannot establish which path is more reliable.
+- **Other scenarios.** These use the cellular baseline unless specified otherwise. The IPv6 scenario uses 512 kbps uplinks. In the single constrained uplink scenario, endpoint 0 has 384 kbps of uplink capacity. During the outage, the model drops all packets to or from endpoint 0 generated from 12 s up to 13.5 s. Connectivity then resumes immediately. The CSV lists the uplink rates for every scenario.
+- **Scope.** This stress test examines queuing under a fixed load. The 504 kbps threshold applies only to this ideal constant load. A shorter queue reduces the backlog but cannot compensate for a persistent bandwidth shortfall. The lower bitrate scenarios compare traffic loads without measuring audio quality. The model omits WebRTC adaptation, retransmissions, silence suppression, forward error correction, device power use, reconnection during wireless handoffs, ICE failures and downlink contention. Verifying that all ten endpoints can meet the targets requires tests on real devices.
 """
     (OUT/'stage.md').write_text(intro+'\n'.join(table)+notes,encoding='utf-8')

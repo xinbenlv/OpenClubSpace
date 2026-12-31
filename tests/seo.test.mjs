@@ -1,4 +1,4 @@
-// 只向回环地址请求网页，检查不执行脚本的抓取器得到的内容。
+// Use loopback requests to check what a crawler receives without executing scripts.
 import { beforeEach, afterEach, expect, test } from 'bun:test'
 import { brotliDecompressSync } from 'node:zlib'
 import { request } from 'node:http'
@@ -60,7 +60,7 @@ function checkCard(meta, locale) {
 }
 
 for (const [locale,path] of [['en','/'],['zh','/zh/']]) {
-  test('官网静态正文、语言链接及分享卡片 ' + locale, async () => {
+  test('project site content, alternate languages and preview for ' + locale, async () => {
     const {lang, meta, links, anchors, json, text} = await page(path)
     expect(lang).toMatch(locale === 'en' ? /^en\b/i : /^zh\b/i)
     expect(text).toMatch(locale === 'en' ? /\bvoice\b/i : /语音/)
@@ -84,7 +84,7 @@ for (const [locale,path] of [['en','/'],['zh','/zh/']]) {
   })
 }
 
-test('抓取规则指向包含两种语言的站点地图', async () => {
+test('robots.txt points to a sitemap covering both languages', async () => {
   const robots = await get('/robots.txt')
   expect(robots.type).toContain('text/plain')
   expect(robots.body.toString()).toMatch(/^Sitemap:\s*https:\/\/openclubspace\.org\/sitemap\.xml\s*$/im)
@@ -94,7 +94,7 @@ test('抓取规则指向包含两种语言的站点地图', async () => {
   for (const path of ['/','/zh/','/how-it-works/','/zh/how-it-works/','/resources/','/zh/resources/']) expect(urls).toContain(org + path)
 })
 
-test('应用首页使用免安装语音房分享卡片', async () => {
+test('the app preview offers voice rooms without installation', async () => {
   const host = 'openclubspace.app'
   const {lang, meta, json, anchors, links} = await page('/', host)
   expect(lang).toBe('en')
@@ -113,7 +113,7 @@ test('应用首页使用免安装语音房分享卡片', async () => {
 })
 
 for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
-  test('资料库、文章、文档和十张分享图可双向访问 ' + locale, async () => {
+  test('resource library, article, documentation and ten share images for ' + locale, async () => {
     const path = root+'resources/'
     const article = root+'how-it-works/'
     for (const source of [root,article]) expect((await page(source)).anchors).toContain(path)
@@ -125,6 +125,8 @@ for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
     expect(JSON.parse(json[0])['@type']).toBe('CollectionPage')
     expect(anchors).toContain(article)
     expect(anchors).toContain('https://github.com/xinbenlv/OpenClubSpace/blob/main/SEO.md')
+    expect(anchors).toContain('https://github.com/xinbenlv/OpenClubSpace/blob/main/' +
+      (locale==='zh' ? 'README.zh-CN.md' : 'DEVELOPMENT.md'))
     expect(anchors).toContain(app)
     expect(text).not.toContain('{{')
     checkCard(meta, 'resources-'+locale)
@@ -146,7 +148,7 @@ for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
     }
   })
 
-  test('技术文章、实验数据、引用和语言版本 ' + locale, async () => {
+  test('engineering article, experiment data, citations and alternate languages for ' + locale, async () => {
     const path = root + 'how-it-works/'
     expect((await page(root)).anchors).toContain(path)
     const {links,meta,json,anchors,text} = await page(path)
@@ -168,7 +170,7 @@ for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
   })
 }
 
-test('支持 Brotli 的浏览器和普通抓取器读取相同的静态内容', async () => {
+test('Brotli clients and plain crawlers receive identical static content', async () => {
   for (const [host,path] of [
     ['openclubspace.org','/zh/'], ['openclubspace.app','/'],
     ['openclubspace.app','/style.css'], ['openclubspace.app','/app.mjs']
@@ -182,7 +184,7 @@ test('支持 Brotli 的浏览器和普通抓取器读取相同的静态内容', 
   }
 })
 
-test('应用预览按公开参数、聊天客户端和语言偏好选择，X 保留横图', async () => {
+test('app previews respect explicit parameters, chat clients and language preferences while X keeps wide images', async () => {
   const host='openclubspace.app'
   for (const [query, agent, accept, zh, square] of [
     ['', 'MicroMessenger/8.0', 'en-US',true,true],

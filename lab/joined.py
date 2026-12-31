@@ -1,4 +1,4 @@
-"""生成自组拓扑，再向其中注入音频块。运行 python3 -B joined.py。"""
+"""Build the participant overlay and simulate audio delivery. Run python3 -B joined.py."""
 import random, subprocess, csv, tempfile
 from pathlib import Path
 from connectivity import LOADS, endpoint, transport
@@ -22,10 +22,10 @@ def main():
         exe=Path(tmp)/'joined'
         subprocess.run(['c++','-O3','-std=c++17',str(ROOT/'joined.cpp'),'-o',str(exe)],check=True)
         rows=[]
-        baseline=[('open',60,16,4),('混合',60,16,4),('混合',60,16,12),('高限制',60,16,12),('open',25,16,4),('open',25,16,12),('open',25,24,12),('混合',25,24,12)]
+        baseline=[('open',60,16,4),('mixed',60,16,4),('mixed',60,16,12),('restricted',60,16,12),('open',25,16,4),('open',25,16,12),('open',25,24,12),('mixed',25,24,12)]
         experiments=[(*case,0) for case in baseline]
-        experiments += [('open',25,16,12,1),('open',25,24,12,1),('混合',25,24,12,1),
-                        ('混合+udp',25,24,12,1),('混合+udp',60,16,12,0),('高限制+udp',60,16,12,0)]
+        experiments += [('open',25,16,12,1),('open',25,24,12,1),('mixed',25,24,12,1),
+                        ('mixed+udp',25,24,12,1),('mixed+udp',60,16,12,0),('restricted+udp',60,16,12,0)]
         for name,vol,slots,contacts,prefer in experiments:
             for seed in (71,72,73):
                 graph=topo(seed,name,vol,slots,contacts,prefer)
@@ -37,7 +37,7 @@ def main():
                     rows.append([name,vol,slots*20,contacts,seed,outage,N,*values,round(100*b10/(180*N),5),round(100*b10/max(1,count*180),5),prefer])
             for o in (0,10):
                 batch=[r for r in rows[-6:] if r[5]==o]
-                print(name,vol,slots*20,contacts,o,'joined,3,solid,gap,10s%,admitted10s%',*[round(sum(r[i] for r in batch)/3,4) for i in (7,8,11,12,16,17)],flush=True)
+                print(name,vol,slots*20,contacts,o,'linked,three,flawless,gap1s,pct10_all,pct10_linked',*[round(sum(r[i] for r in batch)/3,4) for i in (7,8,11,12,16,17)],flush=True)
         with (ROOT/'joined.csv').open('w',newline='') as f:
             w=csv.writer(f)
             w.writerow('network volunteer_pct relay_kbps initial_contacts seed outage_pct requested linked three in5 in10 flawless gap1s worst_ms sent overflow pct10_all pct10_linked prefer_relays'.split())

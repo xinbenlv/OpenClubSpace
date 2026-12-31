@@ -1,4 +1,4 @@
-// OpenClubSpace 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
+// Serve static pages and relay signaling within each room. Media stays on peers and membership stays in memory.
 import { brotliCompressSync } from 'node:zlib'
 import { appPages, projectPages, themeHash } from './project-pages.mjs'
 import { lobby, lobbyLimit } from './public/lobby.mjs'
@@ -41,7 +41,7 @@ function bucket(limit, perSecond) {
   }
 }
 
-// 只预压缩固定的公开页面和首屏资源，通话中的请求不承担压缩开销。
+// Precompress public pages and initial assets at startup to keep compression off the call path.
 const compressed = new Map()
 for (const [path,html] of [...appPages, ...projectPages])
   compressed.set(path, brotliCompressSync(html))
@@ -125,7 +125,7 @@ export function startServer({
   async function join(ws, { room, id, sig }) {
     const state = ws.data
     const nonce = state.nonce
-    state.nonce = null // 在异步验签前消费挑战，避免并发重放。
+    state.nonce = null // Consume the challenge before awaiting verification to prevent concurrent replay.
     if (!nonce || typeof room !== 'string' || !/^[\w-]{43}$/.test(room) ||
         !isId(id) || !validSignatureShape(sig)) return end(ws)
     const ok = await verify(id, JSON.stringify(['join', nonce, room, id]), sig)
@@ -149,7 +149,7 @@ export function startServer({
       const host = req.headers.get('host')?.toLowerCase()
       if (!host || !/^(?:[a-z0-9.-]+|\[::1\])(?::[0-9]{1,5})?$/.test(host))
         return new Response(null, { status: 400 })
-      // Railway 在边缘终止 TLS，公网仅接受与 Host 匹配的 HTTPS 页面。
+      // Railway terminates TLS at the edge. Public signaling requires an HTTPS origin matching Host.
       const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
       const secure = !local || url.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https'
       const origin = (secure ? 'https://' : 'http://') + host

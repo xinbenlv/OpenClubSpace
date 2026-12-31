@@ -1,14 +1,22 @@
-# 中继优先能改善组网，但收益也流向不转发者
+# Relay priority improves connectivity and also benefits listeners who do not relay
 
-[逐场明细](trials.csv) · [配对汇总](summary.csv) · [仿真](relay.cpp) · [校验与汇总](aggregate.py)
+[Individual trials](trials.csv) · [Paired results](summary.csv) · [Simulator](relay.cpp) · [Validation and aggregation](aggregate.py)
 
-每场 10,000 人，三场使用种子 71、72、73。全部比例是合成条件。组网规则只改变上游排序，不给听众强加等待。仿真固定行为，无法证明优先权能说服更多人出借带宽。
+Each configuration uses 3 runs of 10,000 listeners with seeds 71, 72 and 73. All proportions are synthetic. The policy changes only how listeners rank upstreams. It imposes no waiting period. The model fixes participant behavior, so it cannot show whether priority persuades more listeners to share bandwidth.
 
-## 转发者能提前多少听到声音
+## How much sooner can relays play audio?
 
-预热 10 秒内，诚实节点至少为两名下游各率先交付 5 块，才计入真实转发者（actual）。局部信誉（local）要求已有下游中两个不同外分支签收，签收独立丢失 5%。基线（equal）不按信誉排序。每行比较同种子、同一批人。默认每名转发者可用 480 kbps。
+Each row compares the same participants under the same seed. Relays have 480 kbps each by default.
 
-| 拒转 / 串通 | 全部转发者平均少等 ms | 双方达标人次 / 实际转发人次 | 达标者少等 ms | 全部转发者准时块率变化，百分点 |
+- **Actual relays** (`actual`) are honest participants who delivered the first copy of at least 5 blocks to each of at least 2 downstream listeners during a 10-second warm-up.
+- **Local credit** (`local`) requires receipts from existing downstream listeners in 2 distinct branches outside the relay's own branch. Each receipt has an independent 5% chance of loss.
+- **Equal priority** (`equal`) is the baseline. It ignores credit when ranking upstreams.
+
+Time saved is the reduction in a listener's target playout delay under local credit relative to equal priority. The model starts with the second-longest delay among the first 40 blocks of the main run. It adds 200 ms, rounds up to a multiple of 100 ms and caps the target at 10 seconds.
+
+The evaluation covers 100 blocks of 250 ms each from seconds 20 to 45. A participant qualifies as **matched** only if at least 99 blocks meet the individual target under each policy. Denominators include listeners who could not join. Counts sum participant observations across trials. Small matched groups do not support broader conclusions.
+
+| Refuse / collude | Mean ms saved, all actual relays | Matched / actual relays | Mean ms saved, matched | Change in on-time blocks, all actual relays (percentage points) |
 |---|---:|---:|---:|---:|
 | 40% / 0 | 101 | 2,961 / 6,352 | 111 | +0.02 |
 | 60% / 0 | 325 | 3,387 / 6,131 | 281 | −0.03 |
@@ -17,17 +25,15 @@
 | 50% / 10% | 1,083 | 293 / 4,498 | 783 | +22.57 |
 | 40% / 20% | 1,268 | 14 / 5,153 | −57 | +6.27 |
 
-“少等”指个人播放目标的缩短。模型用正式运行的头 40 块中第二慢的一块加 200 ms，向上取整到 100 ms，封顶 10 秒。正式运行第 20 至 45 秒共 100 块，每块 250 ms。双方各自准时至少 99 块才计入配对达标（matched）。未接入者也占分母。样本过小时不能外推。
+With 60% refusing and no collusion, the share of actual relays meeting the 99-block threshold fell by 2.56 percentage points. Blocks that met the 10-second deadline under both policies arrived 190 ms earlier on average. Listeners who refused to relay also saved 327 ms of target delay. The network-wide improvement cannot count as an exclusive reward for relays.
 
-60% 拒转且无串通时，真实转发者达标率下降 2.56 个百分点，双方十秒内都送达的块平均提前 190 ms。不转发者的播放目标也缩短了 327 ms。全网改善不能算成转发者的专属奖励。
+With 40% refusing and 20% colluding, priority based on receipts alone saved actual relays 518 ms on average. Their on-time block rate rose 3.46 percentage points over equal priority. Only 13 observations qualified under both policies, with a mean saving of 123 ms. The receipt-only and local-credit comparisons select different matched groups, so their subgroup results are not directly comparable.
 
-当 40% 拒转、20% 串通时，单凭签收取得优先权的策略让真实转发者平均少等 518 ms，准时块率比平等组高 3.46 个百分点。双方达标的只有 13 人次，平均少等 123 ms。局部信誉组和签收组的达标配对人选不同，不能直接比较两个子集。
+## How does upstream availability affect 10-second coverage?
 
-## 万人房间的十秒覆盖取决于可用上游
+Coverage is the percentage of all requested blocks that arrive within 10 seconds. The last column gives the percentage of listeners who receive every block within 10 seconds under local credit. The receipt-only policy (`signed`) accepts 2 receipts. As a stress assumption, the model also grants every colluder priority automatically. It performs no cryptographic verification. A dash (—) marks an untested condition.
 
-下表统计全体请求中十秒内到达的块。最后一列要求同一人所有块都在十秒内到达。签收组（signed）接受两份签收，模型还直接给予每名串通者优先权。这是压力假设，未执行密码学验证。“—”表示没有运行。
-
-| 拒转 / 串通 | 平等 % | 签收 % | 局部信誉 % | 局部信誉全块到齐人数占比 % |
+| Refuse / collude | Equal (%) | Signed (%) | Local (%) | Local, listeners receiving every block (%) |
 |---|---:|---:|---:|---:|
 | 60% / 0 | 100 | — | 100 | 100 |
 | 75% / 0 | 74.67 | — | 95.23 | 95.23 |
@@ -36,14 +42,18 @@
 | 40% / 20% | 84.28 | 81.38 | 91.26 | 28.33 |
 | 50% / 30% | 27.68 | 14.11 | 20.81 | 0.25 |
 
-- 80% 拒转时，三场局部信誉覆盖从 3.19% 到 100%。100% 拒转只剩源头直供 30 人。三场无法确定临界比例。
-- 40% 拒转、20% 串通时，局部信誉授予 20.27% 的串通者优先权。串通者集中在同一分支时，比例降至零。拒签会让真实转发者获优先权的比例从 91.15% 降至 81.45%。只保留预定上游（local_fixed）时，普通串通场景覆盖反升到 93.38%，额外补包可能争抢上行。
-- 同一比例下，串通者先正常转发、第 15 至 30 秒停转，局部信誉十秒覆盖仍有 99.62%，但按个人目标准时的块只剩 37.07%。需要重新评估静态缓冲。
-- 60% 拒转、5% 禁 UDP、10% 暂停转发时，局部信誉十秒覆盖 95.08%。模型按 35% 仅 IPv4、15% 仅 IPv6、50% 双栈随机抽样，40% 节点受限。仅共享 IPv4 且双方都受限时不能直连。模型假定种子联系人可用，未测 ICE、跨网重连、混音源退出、浏览器后台、真人音质或国家差异。
+- **Refusal.** With 80% refusing, local coverage ranged from 3.19% to 100% across 3 runs. With 100% refusing, the source alone served 30 listeners directly. Three runs cannot establish a critical threshold.
+- **Collusion.** With 40% refusing and 20% colluding, 20.27% of colluders earned local priority. That share fell to zero when all colluders occupied one branch. Withholding receipts cut the share of actual relays earning priority from 91.15% to 81.45%. Using only scheduled upstreams (`local_fixed`) raised coverage to 93.38% in the ordinary collusion scenario. Extra repairs may compete for uplink capacity.
+- **Delayed disruption.** At the same proportions, colluders initially relayed normally and then stopped from seconds 15 to 30. Local coverage still reached 99.62% within 10 seconds, but only 37.07% of blocks met individual playout targets. Fixed buffers need further evaluation.
+- **Network restrictions.** Local coverage reached 95.08% within 10 seconds when 60% refused, 5% lacked UDP and 10% temporarily stopped forwarding. The model randomly assigns IPv4 only to 35% of nodes, IPv6 only to 15% and both protocols to 50%. It marks 40% of nodes as restricted. Two restricted peers cannot connect directly if they share only IPv4.
 
-## 离线复跑
+The model assumes seed contacts are available. It does not test ICE, reconnection across networks, mixer departure, background browser behavior, perceived audio quality or differences between countries.
 
-在本目录用 Python 3.9+ 运行 `python3 -B aggregate.py` 即可检查五个分片并重建两张表。脚本校验 43 组配置、全部种子、分组守恒、基线和重复行。两个扫描序列 fixed40 与 replace 在 10% 串通处重合，脚本校验两者数值一致。汇总按人次或块数加权，分母为零时留空。要重新生成五个分片，可用以下命令覆盖原结果。
+## Reproduce the results offline
+
+Run `python3 -B aggregate.py` from this directory with Python 3.9+ to validate 5 shards and rebuild both tables. The script checks 43 configurations, all seeds, group totals, baselines and duplicate rows. The `fixed40` and `replace` sweeps overlap at 10% collusion. The script verifies that those results agree. Aggregates use participant or block counts as weights. A zero denominator leaves the field blank.
+
+To regenerate all 5 shards and overwrite the existing results, run these commands.
 
 ```sh
 c++ -std=c++17 -O3 -include cmath relay.cpp -o /tmp/earshot-relay

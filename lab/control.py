@@ -1,25 +1,29 @@
-"""本地抽象排队实验。模拟匿名工作项的容量竞争，不使用网络、真实报文或身份。"""
+"""Simulate anonymous jobs competing for capacity in a local queue.
+
+The experiment uses no network connections, real messages or real identities.
+"""
 import csv
 from collections import deque
 from pathlib import Path
 from random import Random
 
 SEED, WINDOWS, BUDGET, LIMIT = 614, 2000, 64, 2
-# 每分支正常身份数、每正常身份任务数、异常身份数、异常任务数、异常负载涉及的分支数。
+# Each tuple gives legitimate identities per branch, jobs per legitimate identity,
+# identities generating excess work, excess jobs and branches with excess work.
 SCENARIOS = {
-    '均衡基线': ([6]*8, 1, 0, 0, 0),
-    '正常分支不均': ([20]+[4]*7, 1, 0, 0, 0),
-    '正常集中签收': ([2]*8, 3, 0, 0, 0),
-    '异常集中于一身份': ([6]*8, 1, 1, 96, 1),
-    '异常集中于一分支': ([6]*8, 1, 96, 96, 1),
-    '异常分布于四分支': ([6]*8, 1, 96, 96, 4),
-    '异常分布于所有分支': ([6]*8, 1, 96, 96, 8),
+    'Balanced baseline': ([6]*8, 1, 0, 0, 0),
+    'Uneven branch sizes': ([20]+[4]*7, 1, 0, 0, 0),
+    'Bursts of legitimate receipts': ([2]*8, 3, 0, 0, 0),
+    'Excess load from one identity': ([6]*8, 1, 1, 96, 1),
+    'Excess load in one branch': ([6]*8, 1, 96, 96, 1),
+    'Excess load across four branches': ([6]*8, 1, 96, 96, 4),
+    'Excess load across all branches': ([6]*8, 1, 96, 96, 8),
 }
-POLICIES = ['先到先服务','每身份限额','身份限额和分支轮转']
+POLICIES = ['FIFO','Per-identity quota','Quota and round robin across branches']
 
 
 def schedule(jobs, policy, offset):
-    # 调度器只接触分支和身份，不能访问正常或异常标签。
+    # The scheduler sees branch and identity only. Job labels stay hidden.
     if policy == 0:
         return jobs[:BUDGET], 0
     quota, kept = {}, []

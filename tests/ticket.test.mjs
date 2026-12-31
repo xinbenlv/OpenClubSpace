@@ -1,4 +1,4 @@
-// 在项目根目录运行 node --test tests/ticket.test.mjs。
+// Run node --test tests/ticket.test.mjs from the repository root.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createIdentity, createControl } from '../public/control.mjs'
@@ -11,7 +11,7 @@ const next = await extend(a,left)
 const roundTrip = t => JSON.parse(Buffer.from(Buffer.from(JSON.stringify(t)).toString('base64url'), 'base64url'))
 const flip = s => (s[0] === 'A' ? 'B' : 'A') + s.slice(1)
 
-test('房间绑定公钥、标题和随机数，同一房主可独立签发多个分享分支',async () => {
+test('bind the room to a public key, title and nonce while allowing independent invitation branches',async () => {
   assert.match(original.room,/^[\w-]{43}$/)
   assert.equal(original.owner,owner.id)
   assert.notEqual(original.room,(await issue(owner,original.title)).room)
@@ -25,7 +25,7 @@ test('房间绑定公钥、标题和随机数，同一房主可独立签发多�
   assert.equal(await validate(roundTrip(next)),true)
 })
 
-test('最多四层分享，超过上限后原样转发，不扩大邀请码',async () => {
+test('forward an invitation unchanged after four hops to bound link size',async () => {
   const full=await extend(a,await extend(b,next))
   assert.equal(full.chain.length,4)
   assert.equal(await extend(owner,full),full)
@@ -35,7 +35,7 @@ test('最多四层分享，超过上限后原样转发，不扩大邀请码',asy
   assert.equal(await validate({...full,chain:[...full.chain,left.chain[0]]}),false)
 })
 
-test('拒绝伪造、跨房间或跨分支移植、乱序、重复后缀和格式混淆',async () => {
+test('reject forgeries, cross-room or cross-branch splices, reordered hops, repeated suffixes and ambiguous formats',async () => {
   const other=await issue(owner,original.title)
   const [first,last]=next.chain
   const damaged=[
@@ -53,7 +53,7 @@ test('拒绝伪造、跨房间或跨分支移植、乱序、重复后缀和格�
   await assert.rejects(extend({...owner,id:a.id},next))
 })
 
-test('持票人可保留原链接或转发有效前缀，不能取得管理权',async () => {
+test('forwarding a valid invitation or prefix grants no moderation powers',async () => {
   const prefix={...next,chain:next.chain.slice(0,1)}
   assert.equal(await validate(prefix),true)
   const ctl=createControl({room:prefix.room,owner:prefix.owner,me:a})
@@ -62,7 +62,7 @@ test('持票人可保留原链接或转发有效前缀，不能取得管理权',
   assert.deepEqual(ctl.state().stage,[owner.id])
 })
 
-test('标题按 Unicode 码点计数，仅接受 1 至 40 个字符的非空文本',async () => {
+test('accept nonblank titles of 1 to 40 Unicode code points',async () => {
   assert.equal(await validate(await issue(owner,'🎙'.repeat(40))),true)
   for (const title of [null,{},'', '   ', 'a\nb','👋'.repeat(41),'字'.repeat(41),'\ud800'])
     await assert.rejects(issue(owner,title))

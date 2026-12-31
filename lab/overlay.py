@@ -1,11 +1,15 @@
-"""离线模拟授权参与者的广播上游发现、预留和故障修复。Python 3 标准库。"""
+"""Simulate how authorized listeners find relays, reserve capacity and recover.
+
+This offline model uses only the Python 3 standard library.
+"""
 import csv
 import random
 from pathlib import Path
 
 N, DEPTH, SEEDS = 10_000, 12, range(71, 76)
 def run(seed, pct, slots, referrals, allowed=None, snapshot=None, contact_count=4, max_depth=DEPTH, prioritize=False):
-    # 外生邀请图，不按容量或连通性挑选联系人。只有直接邀请可双向交换名片。
+    # The invitation graph is independent of capacity and connectivity.
+    # Only direct invitations allow both peers to exchange contact details.
     rng = random.Random(seed)
     caps = [60] + [slots if rng.randrange(100) < pct else 0 for _ in range(N)]
     contacts = [[] for _ in caps]
@@ -15,7 +19,8 @@ def run(seed, pct, slots, referrals, allowed=None, snapshot=None, contact_count=
     ids = range(1, N+1)
     gone = set()
     def choose(i, invited):
-        # 四位联系人各转交至多八张已知名片。问询时才获知空槽及深度。
+        # Each of four contacts can suggest up to eight peers.
+        # Querying a peer reveals its spare slots and depth.
         pool = dict.fromkeys(parents[i] + invited)
         if referrals:
             for j in invited:
@@ -26,7 +31,7 @@ def run(seed, pct, slots, referrals, allowed=None, snapshot=None, contact_count=
         eligible = [j for j in pool if j<i and j not in gone and depth[j]<max_depth
                     and occupied[j]<caps[j] and (allowed is None or allowed(i,j))]
         if prioritize:
-            # Keep shallow slots for willing forwarders; leaves take deeper paths.
+            # Reserve shallow slots for volunteer relays. Leaves take deeper paths.
             sign = 1 if caps[i] else -1
             eligible.sort(key=lambda j:(j not in parents[i],sign*depth[j],occupied[j]/caps[j]))
         else:
@@ -67,8 +72,9 @@ def run(seed, pct, slots, referrals, allowed=None, snapshot=None, contact_count=
         return snapshot(parents,depth)
     relays=[i for i in ids if occupied[i]>0]
     gone=set(rng.sample(relays,round(len(relays)*0.10)))
-    # 先撤销退出者作为听众的预约，再由幸存者各自结清并重订。
-    # 用旧预约扣账，避免双活丢一路后把剩下半路算成整路。
+    # Release departing listeners' reservations first. Each remaining listener
+    # then releases its own slots and requests new ones. Count the original
+    # slots so a half stream still counts as half if the other relay leaves.
     for i in ids:
         p=parents[i]
         if i in gone:
@@ -76,7 +82,8 @@ def run(seed, pct, slots, referrals, allowed=None, snapshot=None, contact_count=
                 occupied[j]-=2 if len(p)==1 else 1
             parents[i]=[]
             depth[i]=DEPTH+1
-    # 上一跳若失去源，逐层向下传播。每个幸存节点仅进行一轮本地修复。
+    # Loss of the source propagates downstream one hop at a time.
+    # Each remaining node makes one local repair attempt.
     for i in ids:
         if i not in gone:
             choose(i,contacts[i][:contact_count])

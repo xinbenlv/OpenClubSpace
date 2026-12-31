@@ -1,4 +1,4 @@
-// 离线回环测试。运行 bun test tests/server.test.mjs，每例使用独立的临时端口。
+// Run bun test tests/server.test.mjs. Each test uses a fresh loopback port.
 import { beforeEach, afterEach, expect, test } from 'bun:test'
 import { lobby, lobbyLimit } from '../public/lobby.mjs'
 import { startServer } from '../server.mjs'
@@ -38,7 +38,7 @@ async function connect() {
   ws.onclose = e => push({ closed: e.code })
   ws.onerror = () => push({ error: true })
   const next = () => events.length ? Promise.resolve(events.shift()) : new Promise((resolve,reject) => {
-    const timer = setTimeout(() => reject(Error('等待信令超时')), 2500)
+    const timer = setTimeout(() => reject(Error('Signaling timed out')), 2500)
     readers.push(value => { clearTimeout(timer); resolve(value) })
   })
   const { t, nonce } = await next()
@@ -60,7 +60,7 @@ async function enter(me, key = room) {
   return { ...client, peers: welcome.peers }
 }
 
-test('已授权设备能在原身份下响应新挑战，设备独立进入同一信令房间', async () => {
+test('linked devices answer fresh challenges as the original identity and join the same signaling room independently', async () => {
   const [root,device,peer]=await Promise.all([createIdentity(),createIdentity(),createIdentity()])
   const linked={...await authorizeDevice(root,device.id),privateKey:device.privateKey}
   const first=await enter(root)
@@ -74,7 +74,7 @@ test('已授权设备能在原身份下响应新挑战，设备独立进入同�
   expect(await friend.next()).toEqual({t:'add',id:root.id})
 })
 
-test('静态文件仅限公开资源，禁止跨站信令', async () => {
+test('serve only public assets and reject cross-site signaling', async () => {
   const home = await fetch(origin)
   expect(home.status).toBe(200)
   const policy = home.headers.get('content-security-policy')
@@ -99,7 +99,7 @@ test('静态文件仅限公开资源，禁止跨站信令', async () => {
   }
 })
 
-test('挑战一次有效，拒绝复用和跨房间签名', async () => {
+test('consume each challenge once and reject signatures from other rooms', async () => {
   const a = await createIdentity()
   const first = await enter(a)
   const duplicate = await connect()
@@ -113,7 +113,7 @@ test('挑战一次有效，拒绝复用和跨房间签名', async () => {
   expect(await first.next()).toEqual({t:'pong'})
 })
 
-test('定向传递协商消息，绑定发件身份并隔离其他房间', async () => {
+test('deliver signaling to the intended peer, bind the sender and isolate rooms', async () => {
   const a = await createIdentity(), b = await createIdentity(), c = await createIdentity()
   const left = await enter(a), right = await enter(b), other = await enter(c, 'B'.repeat(43))
   expect(left.peers).toEqual([])
@@ -133,7 +133,7 @@ test('定向传递协商消息，绑定发件身份并隔离其他房间', async
   expect(await right.next()).toEqual({ t:'del', id:a.id })
 })
 
-test('人数上限为 16，满房时仍允许同一身份重连并通知他人', async () => {
+test('cap rooms at 16, allow a returning identity to reconnect at capacity and notify peers', async () => {
   const a = await createIdentity(), b = await createIdentity()
   const old = await enter(a), witness = await enter(b)
   expect(await old.next()).toEqual({t:'add', id:b.id})
@@ -155,7 +155,7 @@ test('人数上限为 16，满房时仍允许同一身份重连并通知他人',
   expect(await newer.next()).toEqual({ t:'rtc', from:b.id, data:{retry:true} })
 })
 
-test('拒绝未入房协商、格式错误及超长字段', async () => {
+test('reject signaling before admission, malformed messages and oversized fields', async () => {
   const a = await createIdentity(), b = await createIdentity()
   const stranger = await connect()
   stranger.send({ t:'rtc', to:b.id, data:{retry:true} })
@@ -171,7 +171,7 @@ test('拒绝未入房协商、格式错误及超长字段', async () => {
   }
 })
 
-test('公共房限定十位嘉宾，离开后腾出位置，清空后可重新加入', async () => {
+test('limit the lounge to ten speakers, release seats on departure and reopen an empty room', async () => {
   const first=await enter(await createIdentity(),lobby.room)
   expect(lobbyLimit).toBe(10)
   for(let i=1;i<lobbyLimit;i++) {
@@ -194,7 +194,7 @@ test('公共房限定十位嘉宾，离开后腾出位置，清空后可重新�
   expect((await enter(await createIdentity(),lobby.room)).peers).toEqual([])
 })
 
-test('官网不进入语音房，.com 只重定向到 .org，.app 和原有链接继续提供通话', async () => {
+test('separate the project site from calls, redirect .com to .org and preserve app and legacy links', async () => {
   const {request}=await import('node:http')
   const visit=(host,path='/')=>new Promise((resolve,reject)=>{
     const req=request(origin+path,{headers:{Host:host}},res=>{

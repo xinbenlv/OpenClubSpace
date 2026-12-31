@@ -1,4 +1,7 @@
-"""只允许参与者转发的十人语音房。复用 connectivity.py 的端点抽样和直连判据。"""
+"""Model a ten-speaker room with participant relays only.
+
+Reuse endpoint sampling and the direct connection test from connectivity.py.
+"""
 import sys
 sys.dont_write_bytecode = True
 
@@ -8,14 +11,23 @@ from connectivity import LOADS, N, PAIRS, ROOT, SEED, endpoint, transport
 
 VOLUNTEERS = 12
 CAP = 2
-MODES = ('仅直连', '台上每人 2 对', '台上不限对数', '台上及 12 位听众各 2 对', '台上及 12 位听众不限对数')
+MODES = (
+    'Direct only',
+    'Speakers only (2 pairs each)',
+    'Speakers only (unlimited)',
+    'Speakers and 12 listeners (2 pairs each)',
+    'Speakers and 12 listeners (unlimited)',
+)
 
 
 def can_match(choices, n):
-    """每对缺边选一位同时直连两端的转发者。增广路径求最大二分匹配。"""
+    """Match each disconnected pair to a relay with direct links to both endpoints.
+
+    Use augmenting paths to find a maximum bipartite matching.
+    """
     if len(choices) > n * CAP or not all(choices):
         return False
-    # 每位中继有 CAP 个独立槽。优先处理可选转发者最少的缺边。
+    # Each relay has CAP slots. Start with pairs that have the fewest eligible relays.
     owners = [-1] * (CAP * n)
     order = sorted(choices, key=lambda x: bin(x).count("1"))
     def assign(edge, seen):
@@ -60,7 +72,8 @@ def evaluate(stage, helpers):
 
 
 def sample(load):
-    # 重用旧试验每轮十人。跳过旧试验的一名听众、12 位候选、忙碌标志与 4 次池状态抽样。
+    # Reproduce the ten speakers in each connectivity.py trial. Skip its draws for
+    # one listener, 12 candidates, their busy flags, and four pool states.
     rng = random.Random(SEED)
     extra = random.Random(SEED + 1)
     scores = [0] * len(MODES)
@@ -102,7 +115,7 @@ def check():
 if __name__ == '__main__':
     check()
     rows = []
-    for label, config in {**LOADS, '全部禁用 UDP': (*LOADS['混合'][:4], 1., 1.)}.items():
+    for label, config in {**LOADS, 'UDP blocked for all': (*LOADS['mixed'][:4], 1., 1.)}.items():
         scores, eligible = sample(config)
         for mode, success in zip(MODES, scores):
             rows.append([label, mode, N, success, N-success,

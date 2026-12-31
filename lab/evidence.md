@@ -1,15 +1,31 @@
-# 公开证据能支持哪些结论？
+# What does the published evidence support?
 
-**十人音频全互连已有原型。** [MIT GroupLoop 第 3 页](https://resenv.media.mit.edu/pubs/papers/GroupLoop_NIME_2015.pdf#page=3)报告十名用户全互连时没有观察到性能下降。作者没有给出跨运营商手机的十人口到耳延迟分布。[KTH 的早期实验](https://www.kth.se/social/files/56143db5f2765422ae79942c/WebRTC.pdf#page=11)使用两台电脑、多标签和低配笔记本，七个参与者时 CPU 满载。两项测试不能给出现代手机的容量保证。
+## Ten people have used a full audio mesh in a prototype
 
-**十人连麦的两秒限制适合做警戒线。** [ITU-T G.114](https://www.itu.int/dms_pubrec/itu-t/rec/g/T-REC-G.114-200305-P%21%21SUM-HTM-E.htm)对一般网络规划建议单向延迟不超过 400 ms，交互任务对更短延迟也可能敏感。仿真比较 400 ms 和两秒两档截止时间。[Opus RTP 规范](https://www.rfc-editor.org/rfc/rfc7587.html#section-3.1.1)给出 20 ms 帧时的语音码率参考区间。仿真只借用码率，不运行编解码器。
+On [page 3 of the MIT GroupLoop paper](https://resenv.media.mit.edu/pubs/papers/GroupLoop_NIME_2015.pdf#page=3), the authors reported no observable performance degradation with ten users in a full mesh. They did not report the distribution of mouth-to-ear delays for ten mobile users on different carriers.
 
-**多树转发和交叉补包有现场先例。** [Stanford SPPM 机制](https://web.stanford.edu/~bgirod/pdfs/BaccichetPacketVideo2007.pdf#page=3)用互补分发树交替传包。[现场报告](https://web.stanford.edu/~bgirod/pdfs/Noh_PV2009.pdf#page=3)采用八棵树，作者报告传输延迟低于五秒。系统还用了浏览器插件、会话管理器和专用超级节点。论文无法证明纯网页、无专用转发者时万人达标。
+An [early KTH experiment](https://www.kth.se/social/files/56143db5f2765422ae79942c/WebRTC.pdf#page=11) used two computers and multiple tabs. A low-end laptop reached full CPU utilization at seven participants. Neither experiment establishes how many connections a modern phone can sustain.
 
-**浏览器协作分发已有生产实践。** [PeerTube 官方压测](https://joinpeertube.org/news/stress-test-2023)用 1,000 个 Chrome 和独立公网 IPv6，常规直播约 30 秒延迟，HTTP 源继续供流。[Microsoft eCDN](https://learn.microsoft.com/en-us/ecdn/technical-documentation/technical-overview)利用 WebRTC 数据通道交换资源，并结合后端发现与 HTTP。两者都保留了外部服务。
+## Two seconds is a warning threshold for a ten-person conversation
 
-**不同网络的实证有边界。** [印度 fybrrStream 论文第 7 页](https://arxiv.org/pdf/2105.07558#page=7)记录 56 名参与者和一个源，覆盖 3G、4G、Wi-Fi 与有线网络，直连失败时使用校方 TURN。加入到收流的时间与口到耳时间不同。没有证据可据此标定中国或印度的直连率。
+[ITU-T G.114](https://www.itu.int/dms_pubrec/itu-t/rec/g/T-REC-G.114-200305-P%21%21SUM-HTM-E.htm) recommends a one-way delay of at most 400 ms for general network planning. Interactive tasks can suffer at shorter delays. The simulation compares deadlines of 400 ms and two seconds.
 
-**应用中继和网络中继职责不同。** 一位参与者可以通过已经可达的两条连接转发数据。若某人无法连接任何参与者，就需要更换可用传输或借助能触达双方的节点。[WebRTC 传输规范](https://www.rfc-editor.org/rfc/rfc8835.html#section-3.4)描述了 ICE、TURN、不同地址族及 UDP 受限时的选择。TURN 会承载音频流量。交换信令、STUN 地址发现和媒体转发应分别计量。
+The [Opus RTP specification](https://www.rfc-editor.org/rfc/rfc7587.html#section-3.1.1) gives reference bitrate ranges for speech with 20 ms frames. The simulation uses those bitrates without running a codec.
 
-这些来源给出机制、实验先例和限制。仿真的丢包、上传、网络分布、志愿比例、故障时长均为假设值。实验没有复现任何论文的全部协议。
+## Field trials have used multiple trees and repairs across paths
+
+[Stanford's SPPM design](https://web.stanford.edu/~bgirod/pdfs/BaccichetPacketVideo2007.pdf#page=3) alternates packets across complementary distribution trees. The authors of a [field report](https://web.stanford.edu/~bgirod/pdfs/Noh_PV2009.pdf#page=3) used eight trees and reported transmission delays below five seconds. The system also used a browser plug-in, a session manager and dedicated supernodes. The studies leave open whether browsers alone can meet the target for 10,000 listeners without dedicated relays.
+
+## Production systems combine browser cooperation with external services
+
+[PeerTube's stress test](https://joinpeertube.org/news/stress-test-2023) used 1,000 Chrome instances with separate public IPv6 addresses. Standard live streams had about 30 seconds of delay. The HTTP origin continued to serve the stream. [Microsoft eCDN](https://learn.microsoft.com/en-us/ecdn/technical-documentation/technical-overview) exchanges resources over WebRTC data channels and also uses backend discovery and HTTP.
+
+## Measurements from one network do not establish national connection rates
+
+The [fybrrStream study in India (page 7)](https://arxiv.org/pdf/2105.07558#page=7) covered 56 participants and one source across 3G, 4G, Wi-Fi and wired connections. The researchers used a university TURN server when direct connections failed. Time from joining to receiving the stream measures a different interval from mouth-to-ear delay. These results cannot calibrate direct connection rates for China or India.
+
+## Participant relays and network relays solve different problems
+
+A participant can forward data over two existing connections. If someone cannot reach any participant, they need another usable transport or a relay that can reach both endpoints. The [WebRTC transport specification](https://www.rfc-editor.org/rfc/rfc8835.html#section-3.4) covers ICE, TURN, address families and options when networks restrict UDP. TURN carries audio traffic. Measure signaling, STUN address discovery and media forwarding separately.
+
+These sources document mechanisms, precedents and limitations. The simulations assume values for packet loss, upload capacity, network mix, volunteer participation and outage duration. The experiments do not reproduce any paper's full protocol.

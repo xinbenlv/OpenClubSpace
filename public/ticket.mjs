@@ -1,4 +1,4 @@
-// 链接可重复转发。签名证明房间和分享路径，不授予台上权限。
+// Forwardable invites authenticate the room and sharing path. They grant no stage privileges.
 import { sign, verify, validSignatureShape } from './control.mjs'
 
 const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -55,7 +55,7 @@ export async function extend(me, ticket) {
   return {...ticket, chain:[...ticket.chain,[by,id,sig]]}
 }
 
-// 只把房主亲签的第一层邀请算作独立分支。截短再签不能凭空增加见证分支。
+// Only first-hop invites signed by the host count as distinct branches. Re-signing a shorter chain adds no independent witness.
 export function branch(ticket) {
   const first = ticket.chain[0]
   return first?.[0] === ticket.owner ? first[1] : ticket.n

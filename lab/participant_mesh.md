@@ -1,44 +1,46 @@
-# 十位发言人能否只靠参会者互通？
+# Can ten speakers connect using only participant relays?
 
-主实验完全排除 TURN、SFU 和其他专用媒体服务器。实验假定参与者已发现彼此并交换连接信息，不评估如何完成发现或信令。所有分布都是压力测试假设，不代表任何国家或运营商。原[接通率灵敏度实验](connectivity.md)保留为有服务器时的对照。
+This experiment excludes TURN, selective forwarding units (SFUs), and other dedicated media servers. It assumes participants have already found each other and exchanged connection information. It does not evaluate discovery or signaling. All distributions describe synthetic stress tests and do not represent any country or carrier. The [connectivity sensitivity analysis](connectivity.md) provides a comparison with external TURN relays.
 
-## 实验以每间房的全部 45 对双向互通为成功标准
+## How often can all 45 speaker pairs communicate in both directions?
 
-任一对没有路径就算一间房失败。各档 50,000 间房。每行复用同一批十人房。最后一列排除至少一人不能使用 UDP 的样本，只考察地址、映射与容量限制。各列均为百分比。
+A room fails if even one speaker pair lacks a bidirectional path. The simulation uses the same 50,000 ten-speaker rooms for every policy within a network scenario. All results in the table are percentages. The final column includes only rooms where all ten speakers can use UDP. This isolates the effects of address families, mapping restrictions, and relay capacity.
 
-| 环境 | 允许的转发 | 45 对全通 | 至少一对失败 | 十人均有 UDP 时全通 |
+| Network | Who can relay | All 45 pairs connected | At least one pair failed | All pairs connected when all ten speakers have UDP |
 |---|---|---:|---:|---:|
-| 混合 | 仅直连 | 2.870 | 97.130 | 4.792 |
-| 混合 | 台上每人 2 对 | 40.204 | 59.796 | 67.134 |
-| 混合 | 台上不限对数 | 58.498 | 41.502 | 97.682 |
-| 混合 | 台上及 12 位听众各 2 对 | 57.180 | 42.820 | 95.481 |
-| 混合 | 台上及 12 位听众不限对数 | 59.864 | 40.136 | 99.963 |
-| 高限制 | 仅直连 | 0.006 | 99.994 | 0.056 |
-| 高限制 | 台上每人 2 对 | 0.262 | 99.738 | 2.433 |
-| 高限制 | 台上不限对数 | 5.514 | 94.486 | 51.207 |
-| 高限制 | 台上及 12 位听众各 2 对 | 0.866 | 99.134 | 8.042 |
-| 高限制 | 台上及 12 位听众不限对数 | 8.352 | 91.648 | 77.563 |
-| 全部禁用 UDP | 五种策略各测 50,000 间 | 0 | 100 | 无适用样本 |
+| Mixed | Direct only | 2.870 | 97.130 | 4.792 |
+| Mixed | Speakers only (2 pairs each) | 40.204 | 59.796 | 67.134 |
+| Mixed | Speakers only (unlimited) | 58.498 | 41.502 | 97.682 |
+| Mixed | Speakers and 12 listeners (2 pairs each) | 57.180 | 42.820 | 95.481 |
+| Mixed | Speakers and 12 listeners (unlimited) | 59.864 | 40.136 | 99.963 |
+| Restricted | Direct only | 0.006 | 99.994 | 0.056 |
+| Restricted | Speakers only (2 pairs each) | 0.262 | 99.738 | 2.433 |
+| Restricted | Speakers only (unlimited) | 5.514 | 94.486 | 51.207 |
+| Restricted | Speakers and 12 listeners (2 pairs each) | 0.866 | 99.134 | 8.042 |
+| Restricted | Speakers and 12 listeners (unlimited) | 8.352 | 91.648 | 77.563 |
+| UDP blocked for all | All five policies, 50,000 rooms each | 0 | 100 | No eligible rooms |
 
-混合档中有 29,943 间房的十位发言人均能用 UDP，高限制档中有 5,384 间。高限制档仅直连只成功了 3 间，极小比例的相对误差很大。表中观察的是某一时刻的可达性，不能推断每段连接的延迟、持续稳定性或不同设备的处理能力。
+All ten speakers had UDP in 29,943 rooms in the mixed scenario and 5,384 rooms in the restricted scenario. Only 3 rooms in the restricted scenario succeeded with direct connections alone. Such a low count makes the relative uncertainty large. The table describes reachability at a single point in time. It gives no estimates of per-link latency, long-term stability, or device processing capacity.
 
-## 实验如何选出转发者？
+## How does the simulation select relays?
 
-1. 每个端点独立抽取网络类型。混合档的仅 IPv4、仅 IPv6、双栈比例设为 35%、15%、50%，IPv4 严格映射概率为 40%，禁用 UDP 概率为 5%。高限制档依次设为 55%、20%、25%、75%、20%。全部禁用 UDP 档沿用混合档其余设置。
-2. 两端都能使用 UDP 且共享 IPv6 时判定直连可行。若共享 IPv4，双方不能同时属于严格映射。严格映射近似部分受限 NAT 场景，不能代表所有 CGNAT。模型不含跨地址族直连、ICE-TCP 或局域网旁路。
-3. 每对不能直连的发言人只允许通过一位能直连双方的参与者来双向转发。候选转发者不能使用已转发的路径充当直连。可选的 12 位稳定听众已经同意转发并能使用 UDP。听众的地址族与映射采用同档独立抽样。
-4. 限额组中每位转发者有两个槽，各能服务一对双向会话。每对缺少直连的端点构成二分图左侧，转发槽构成右侧。算法优先处理共同邻居少的请求，通过增广路径重排分配，计算精确匹配是否存在。不限额组仅检查每对是否有共同邻居。所有策略均假设有完整的直连图和一致的槽位状态，分布式协商可能达不到该上界。
+1. **Sample each endpoint independently.** In the mixed scenario, 35% of endpoints have IPv4 only, 15% have IPv6 only, and 50% have both. The probability of strict IPv4 mapping is 40%, and the probability of blocked UDP is 5%. The restricted scenario uses 55%, 20%, 25%, 75%, and 20%, respectively. The scenario that blocks UDP for everyone keeps the other mixed settings.
+2. **Find direct links.** Both endpoints need UDP. They can connect directly over IPv6 if both support it. They can connect directly over IPv4 if both support it and at least one avoids strict mapping. Strict mapping approximates some restrictive NAT configurations. The model does not classify all carrier-grade NAT (CGNAT) connections as strict. It excludes direct connections across address families, ICE-TCP, and local network shortcuts.
+3. **Find a common neighbor for each missing link.** A single participant must relay both directions and must have a direct link to each speaker. A relayed path cannot serve as a direct link. The policies that include listeners assume 12 stable volunteers who have agreed to relay and can use UDP. The simulation samples their address families and mappings independently from the same network scenario.
+4. **Assign relay capacity.** Under the capped policies, each relay has two slots. Each slot serves one bidirectional speaker pair. Pairs without a direct link form the left side of a bipartite graph. Relay slots form the right side. The algorithm starts with pairs that have the fewest common neighbors. It reassigns slots along augmenting paths to determine exactly whether a matching covers every pair. With no cap, it only checks that each pair has a common neighbor.
 
-## 哪些情况下增加中继仍然无效？
+Every policy assumes a complete view of the direct links and a consistent view of slot availability. Distributed negotiation may fall short of this upper bound.
 
-- 若每人独立以概率 p 失去 UDP，十人全通的总体概率最多为 (1−p)¹⁰。混合档上界约 59.87%，高限制档约 10.74%。有限样本的观察比例会在理论值附近波动。若故障相关，须改用十人均有 UDP 的联合概率。
-- 任何一人完全失去可用传输，至少 9 对无法互通。全员禁用 UDP 时，模型内 45 对全部失败。该边界只适用于本实验限定的传输方式。
-- 十人均为严格映射的仅 IPv4 端点时，模型内没有直连边。即便有 12 位能连通所有人的听众，每人转发两对也只有 24 个槽，至少剩余 21 对不通。若所有转发者能同时连通任意两人，45 个请求至少需要 23 位这样的听众。实际网络可能连一位合适的听众也找不到。
-- 五人仅有 IPv4、五人仅有 IPv6 时，两组之间有 25 个请求。12 位双栈听众各转发两对仍少一个槽。无容量上限时一位合格双栈听众即可连接两组，但会成为单点故障。
+## When do additional relays still leave gaps?
 
-## 实验如何复现？
+- **Independent UDP restrictions.** If each speaker independently loses UDP with probability *p*, the probability of full connectivity cannot exceed (1−*p*)¹⁰. The ceiling is about 59.87% in the mixed scenario and 10.74% in the restricted scenario. Finite samples can fluctuate around these theoretical values. For correlated failures, use the joint probability that all ten speakers have UDP.
+- **No usable transport.** If one speaker loses all usable transport, at least 9 pairs lose connectivity. If everyone loses UDP, all 45 pairs fail. This bound applies only to the transports in this experiment.
+- **Strict IPv4 mapping.** If all ten speakers have only IPv4 and use strict mapping, the model gives them no direct links. Even 12 listeners who can reach every speaker provide only 24 slots at two pairs each. At least 21 pairs remain disconnected. Covering all 45 pairs requires at least 23 such listeners. A real network may have no suitable listener.
+- **Two address families.** Five IPv4-only speakers and five IPv6-only speakers need relays for 25 pairs across the two groups. Twelve dual-stack listeners serving two pairs each fall one slot short. With unlimited capacity, a single eligible dual-stack listener could connect the two groups but would become a single point of failure.
 
-将 [participant_mesh.py](participant_mesh.py) 和 [connectivity.py](connectivity.py) 放在同一目录，在该目录运行以下命令。程序仅使用 Python 3 标准库。主种子为 8472，听众种子为 8473。程序先检查匹配和故障边界，再重写 [participant_mesh.csv](participant_mesh.csv)。旧实验文件保持原样。
+## How to reproduce the results
+
+Place [participant_mesh.py](participant_mesh.py) and [connectivity.py](connectivity.py) in the same directory. Run the following command there. The script uses only the Python 3 standard library. It uses seed 8472 for the main sample and 8473 for the volunteer listeners. It checks the matching algorithm and failure boundaries before overwriting [participant_mesh.csv](participant_mesh.csv). It leaves the files from the earlier connectivity experiment unchanged.
 
 ```sh
 python3 -B participant_mesh.py

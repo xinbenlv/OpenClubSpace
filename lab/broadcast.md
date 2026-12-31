@@ -1,30 +1,82 @@
-# 参与者能否在十秒内把音频传给万人？
+# Can participants deliver audio to 10,000 listeners within ten seconds?
 
-本实验拆开两个问题。[联合仿真](joined.csv)测进房和传输的合计效果。[规则分层仿真](broadcast.csv)固定拓扑，只测多路转发和修复。两组都不使用专用媒体服务器，假定台上已有一名参与者输出混音。
+The [joint simulation](joined.csv) measures whether listeners can join and receive audio on time. The [fixed-layer simulation](broadcast.csv) starts with a connected network and isolates the effects of redundant paths and repair requests. Both models assume that one speaker on stage already produces a mix. Only participants carry the audio.
 
-## 联合仿真把未入网的听众也算进分母
+## The joint simulation counts listeners who cannot join
 
-[调度脚本](joined.py)逐人生成一张有向无环图，再把实际父子关系送给[离散事件模型](joined.cpp)。三轮各 10,000 名听众、45 秒，固定种子 71–73。每人每轮应收 180 块。每轮开始播放前已完成建链。拒绝接入者的全部块计为失败。时间从音频块起点计算，未含进房和连接协商时间。
+The [Python driver](joined.py) builds a directed acyclic graph one listener at a time. It passes the resulting parent-child links to a [discrete-event simulation](joined.cpp). Each configuration runs three times with seeds 71–73. Each run lasts 45 seconds and has 10,000 prospective listeners. Each listener should receive 180 blocks.
 
-- 模型沿用[转介规则](overlay.md)，每人最多问 4 或 12 名旧成员，每位额外介绍至多 8 人。连接只指向较早入房的成员，最长 12 跳。模型预设可以交换这些名片，尚未验证无服务器冷启动。每位中继授权自己的净上行，混音者预留 1,200 kbps。
-- 模型优先选 3 个上游，允许 2 个或 1 个。两个上游交替推块，第三个预留半流容量参与修复。只有一条路时，上游发送整流。每个节点每次只给本地相邻节点发包。多条路可能共用祖先。
-- 默认所有人优先选择跳数少的中继。策略列 prefer_relays=1 时，志愿中继优先占用浅层位置，纯收听者优先选深层，同深度优先选空闲比例高的节点。策略只用本地候选的信息。
-- open 允许任意两人互联。混合、高限制使用[网络判据](connectivity.md)，仅允许参与者 UDP 直连，每个用户的地址族和网络限制贯穿整轮。+udp 对照强制开放 UDP，其余分布不变。混音者假定双栈可达。模型不使用 TURN、ICE-TCP、媒体源站、外部补包服务或自动换人。
-- 模型每跳对每次请求和数据传输分别施加 1% 独立丢失。每跳单程时延均匀分布在 60–110 ms。合成丢失单位是音频块或请求，和真实底层 IP 包不同。
-- 第 15 秒，模型以 0% 或 10% 概率独立暂停非源节点的上行转发 15 秒。受影响的人仍可收听，模拟转发能力消失。不等同于彻底退房。真实移除一成中继的拓扑实验见 [overlay.md](overlay.md)。
-- 首推失败后，听众按现有上游轮询补块。上游尚未取得数据时，本次请求不成功。分组重发与原始推送共用上行。模型没有额外的带宽凭空补偿。
+The model finishes setting up connections before playback starts. A listener who cannot join counts as missing all 180 blocks. The delivery clock starts at the beginning of each audio block and excludes the time to join and negotiate connections.
 
-**数据字段。** requested 是全部加入请求，linked 是有路径的听众，three 是有三个相邻上游的听众。in5、in10 是两档截止时间内的块数。flawless 是全程 180 块都赶上 10 秒截止的听众人数。gap1s 只统计已连接但连续缺失至少 4 块的人。worst_ms 是已连接者中最长的连续空白。pct10_all 包含未入网者，pct10_linked 仅看已入网者。对比二者可区分进房和送达问题。
+### How listeners find upstream peers
 
-## 规则分层仿真隔离故障和容量的影响
+- Under the [referral rules](overlay.md), each newcomer contacts up to 4 or 12 existing members. Each contact can introduce up to 8 more candidates. Listeners can select only earlier arrivals as upstream peers. Paths have at most 12 hops. The model assumes that members can exchange contact details. It does not test how a room starts without a server.
+- Each relay chooses how much usable upload capacity to provide. The mixer reserves 1,200 kbps. A listener seeks 3 upstream peers but can use 2 or 1. The first two take turns pushing blocks. The third reserves half a stream of capacity for repairs. A sole upstream peer sends the full stream. Each node sends only to its immediate neighbors. Paths can share more distant ancestors.
+- By default, all listeners prefer relays closer to the mixer. With `prefer_relays=1`, volunteers take shallower positions first and listeners who do not forward audio prefer deeper positions. At equal depth, the candidate with the largest fraction of spare capacity wins. Each participant makes this choice using only local candidate information.
 
-[模型](broadcast.cpp)将混音者放在第 0 层。三种听众规模的各层人数为 6/24/70、12/48/192/748、9/30/120/480/1920/7441。第一层直接连混音者，其余每人预连前一层 1–3 名不同的参与者。每层按编号分成三个故障组。默认三路分属三个组。shared 特意把三路放进同一个组。seed=0 代表三个种子 7、59、313 的汇总。每个规模和参数组各跑三次，每次 45 秒。
+### How network conditions and failures affect delivery
 
-- 两个模型共有的传输假设为每 250 ms 生成一个 10,000 bit 的块，等价于 32 kbps 音频加 8 kbps 开销。音频进入混音需 250 ms，聚块另需 250 ms，终端预留 80 ms。中继一收到就转发，不逐层累计播放缓冲。各节点上传队列最多容纳 300 ms，满时拒绝新块。块传输占用时间按毫秒向上取整。模型未计请求的带宽、下行竞争和浏览器资源成本。
-- 首次补块定时器在混音和聚块后加每层 300 ms、400 ms 余量和 0–99 ms 随机偏移。之后每 720–819 ms 轮询一次。规则分层模型允许上游暂挂请求，收到块后再响应。接收方只播放最早副本。3、5、10 秒统计使用相同轨迹。10 秒之后直接过期，P95 / P99 仅计算及时送达的块。
-- 默认单向网络时间为 60–110 ms，丢失率 1%，中继 512 kbps，混音者为分发额外预留 1,250 kbps。rough 为 160–360 ms 和 5% 丢失，intercontinental 为 250–610 ms 和 8% 丢失。名称仅标识合成压力档。
-- seed、churn、domain 分别让一个第一层节点、随机约一成中继、同组约三分之一中继停转 15 秒。access4/12 让约一成末层听众完全断网 4/12 秒。source-link 让混音者停发 12 秒但保留音频，handoff 模拟另一位台上成员已有同一时间线的缓存并在 1.5 秒后接手。模型未验证两台设备实际对时、混音和接棒。
-- 名称带 heal 的实验允许在原有上游轮询到第 k 次补包时再向同层的其他节点求助。每个额外候选都要等待 750 ms 才能处理请求。模型乐观地假定候选可发现且能连上，仍受故障和排队限制。domain_heal 对应 shared 的同组故障。capacity 与 slow_source 分别改变转发者和混音者净上行。
-- 三组种子不足以估计长期故障率。一次得到 100% 只能说明本次有限样本没有漏块。多个组的百分比不能相乘当作真实服务水平。脚本不测试音质、前向纠错、移动后台、真实 SCTP 流控、加密、信令容量、抗滥用或跨国路由。
+The `open` profile lets any two participants connect. The `mixed` and `restricted` profiles apply the [connectivity rules](connectivity.md) and allow only direct UDP connections between participants. Each user keeps the same address families and network restrictions throughout a run. The `mixed+udp` and `restricted+udp` controls enable UDP for everyone and keep the other distributions unchanged. The model assumes a reachable dual-stack mixer. It uses no TURN, ICE-TCP, media origin, external repair service or automatic replacement of participants.
 
-**复现。** Python 3 与支持 C++17 的本地编译器即可。运行方式见 [README](README.md)。
+- Each hop independently drops 1% of requests and 1% of data transfers. One-way delay follows a uniform distribution from 60 to 110 ms per hop. Each loss affects a whole audio block or request. The model does not simulate individual IP packets.
+- At 15 seconds, each node except the mixer independently has a 0% or 10% chance of suspending forwarding for 15 seconds. Affected participants can still listen. A [separate topology experiment](overlay.md) removes 10% of relays entirely.
+- If an initial push fails, the listener requests the missing block from its upstream peers in turn. A request fails if the peer has yet to receive the block. Retransmissions and original pushes share the same upload budget.
+
+### How to read the joint results
+
+| Field in `joined.csv` | What the model counts |
+|---|---|
+| `requested` | All requests to join the room |
+| `linked` | Listeners with a path to the mixer |
+| `three` | Listeners with three immediate upstream peers |
+| `in5`, `in10` | Blocks ready for playback within 5 or 10 seconds, respectively |
+| `flawless` | Listeners who received all 180 blocks by their respective 10-second deadlines |
+| `gap1s` | Connected listeners who missed at least 4 consecutive blocks, a gap of at least 1 second |
+| `worst_ms` | Longest continuous gap among connected listeners, in milliseconds |
+| `sent`, `overflow` | Block transmissions and attempts that exceeded the upload queue limit, respectively |
+| `pct10_all` | Percentage of expected blocks ready within 10 seconds across everyone who tried to join |
+| `pct10_linked` | The same percentage for listeners with a path to the mixer |
+
+Compare the last two percentages to distinguish admission failures from delivery failures after admission.
+
+## The fixed-layer simulation isolates failures and capacity limits
+
+The [layered model](broadcast.cpp) places the mixer at layer 0. The first layer connects directly to the mixer. Each subsequent listener starts with connections to 1–3 distinct participants in the preceding layer.
+
+| Listeners | Listeners per layer, starting at layer 1 |
+|---:|---|
+| 100 | 6 / 24 / 70 |
+| 1,000 | 12 / 48 / 192 / 748 |
+| 10,000 | 9 / 30 / 120 / 480 / 1,920 / 7,441 |
+
+The model divides each layer into three failure groups by participant ID. By default the three upstream peers belong to different groups. The `shared` scenario places all three in one group. Each combination of room size and parameters runs for 45 seconds with each of three seeds, 7, 59 and 313. In the CSV, `seed=0` aggregates those runs.
+
+### Timing and capacity assumptions
+
+Both models generate one 10,000-bit block every 250 ms. That corresponds to 32 kbps of audio and 8 kbps of overhead. Audio takes 250 ms to reach the mix. Forming a block takes another 250 ms. The receiving device reserves 80 ms for playback. Relays forward blocks immediately on receipt, so playback buffers do not accumulate at each layer.
+
+Each node limits its upload queue to 300 ms and rejects new blocks that would exceed the limit. The model rounds transmission time up to whole milliseconds. Neither model accounts for request bandwidth, competing downloads or browser resource costs.
+
+After mixing and block formation, the first repair timer allows 300 ms per layer, another 400 ms of margin and a random offset of 0–99 ms. Subsequent requests follow at intervals of 720–819 ms. In the fixed-layer model, an upstream peer can hold a request until it receives the block. The listener plays only the earliest copy. The model evaluates the 3-, 5- and 10-second deadlines on the same trace. Blocks expire after 10 seconds. The P95 and P99 calculations include only blocks that meet that deadline.
+
+By default, each relay provides 512 kbps and the mixer reserves an additional 1,250 kbps for distribution. The following profiles describe synthetic stress conditions.
+
+| Profile | One-way delay | Loss rate |
+|---|---:|---:|
+| Default | 60–110 ms | 1% |
+| `rough` | 160–360 ms | 5% |
+| `intercontinental` | 250–610 ms | 8% |
+
+### Failure and recovery scenarios
+
+- `seed` stops one first-layer node from forwarding for 15 seconds. `churn` pauses a random set of about 10% of relays for the same duration. `domain` pauses one failure group, roughly one third of the relays.
+- `access4` and `access12` disconnect about 10% of final-layer listeners completely for 4 and 12 seconds, respectively.
+- In `source-link`, the mixer stops transmitting for 12 seconds but retains the audio. The `handoff` fault in `handoff_heal` assumes that another speaker has cached the same timeline and takes over after 1.5 seconds. The model does not test synchronization, mixing or handoff between real devices.
+- In scenarios with `heal` in the name, a listener with *k* upstream peers can try other peers in the same upstream layer starting with repair request *k*. Each extra candidate incurs a 750 ms setup delay. The model optimistically assumes that the listener can discover and connect to these candidates. Failures and queue limits still apply. The `domain_heal` scenario uses the same group failure as `shared`.
+- `capacity` varies usable upload capacity at the relays. `slow_source` varies it at the mixer.
+
+## What the simulations leave open
+
+Three seeds cannot establish long-term failure rates. A result of 100% means only that the finite sample had no missing blocks. Multiplying percentages from separate scenarios cannot establish a real service level. The scripts do not test audio quality, forward error correction, mobile background operation, actual SCTP flow control, encryption, signaling capacity, abuse prevention or international routing.
+
+For reproduction, use Python 3 and a local C++17 compiler. The [lab README](README.md) lists the commands.

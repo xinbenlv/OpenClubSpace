@@ -17,11 +17,11 @@ MINIMUM = (3, 4, 5)
 TRIALS = 10000
 SEED = 13371
 POLICIES = {
-    'choose': '自选收件人',
-    'choose_cross': '自选五个外分支',
-    'home': '同分支随机',
-    'local': '全池随机',
-    'cross': '随机五个外分支',
+    'choose': 'Relay chooses from the full pool',
+    'choose_cross': 'Relay chooses from five other branches',
+    'home': 'Random within the home branch',
+    'local': 'Random across the full pool',
+    'cross': 'Random across five other branches',
 }
 
 def placement(share, clustered):
@@ -133,54 +133,63 @@ if __name__=='__main__':
 
     def fmt(v):
         return '—' if v is None else f'{v:.4f}'
-    doc="""# 收据可以佐证一次具体投递，不能单独证明中继可靠
+    doc="""# How much can a receipt tell us about relay reliability?
 
-[可复现脚本](receipt_audit.py) · [720 组条件概率和抽样结果](receipt_audit.csv)
+[Reproduction script](receipt_audit.py) · [Theoretical and simulated probabilities for 720 scenarios](receipt_audit.csv)
 
-独立离线实验。下表为合成参数下的理论百分比，四舍五入到小数点后四位。每组另有 10,000 次模拟交叉核对。候选占比描述本地节点看见的名单，不能代替全网恶意用户比例。所有判定只针对一次分配，不代表某个用户的真实信誉。
+A receipt can support a claim about a specific delivery. It cannot establish a relay's overall reliability. This independent offline experiment evaluates one assignment at a time. The tables show theoretical percentages under synthetic assumptions, rounded to four decimal places. The script checks each scenario against 10,000 simulated trials. The share of colluding candidates describes the list a local node sees. It cannot tell us what fraction of users across the network act maliciously.
 
-## 谁决定收件人，往往比回执数量更重要
+## Recipient selection can matter more than the receipt threshold
 
-本地候选池包含 200 个不同身份，分属 10 个邀请分支，每支 20 个。待评中继位于第 0 支，不在候选池内。假设 20% 的候选人与中继串通。每轮分配 5 位不同收件人，需要 3 份回执。每份发出的回执独立丢失 5%。
+The local candidate pool contains 200 distinct identities across 10 invitation branches of 20 each. The relay under review belongs to branch 0, its home branch, and sits outside the candidate pool. In this comparison, 20% of candidates collude with the relay. Each assignment names five distinct recipients and requires at least three receipts. Each receipt has an independent 5% chance of getting lost in transit.
 
-- 均匀分布时，每支各 4 位同谋。集中分布时，同谋占满第 0 支和第 1 支。两种分布的局部总占比完全相同。
-- 自选是保守对照，允许中继优先选择同谋。跨分支自选要求每名收件人来自一个不同外分支。自选全池在集中情景下只用同一邀请分支也能取得同样的结果。
-- 随机分配由如实执行规则的本地节点在投递前一次完成。中继不能重抽。随机外分支先在其余 9 支中不放回抽 5 支，再从各支抽 1 人。分配者不知道谁是同谋。
-- **误通过**指中继完全没有投递，只有同谋愿意作不实确认，回执数仍达标。**误拒**指中继已向所有指定收件人投递成功，回执数却不足。对比全体如实确认和同谋全部拒签。自选情形未指定诚实中继选人策略，因此不列自选拒签值。
+- **Distribution.** In the even case, each branch contains four colluders. In the clustered case, colluders fill branches 0 and 1. Both cases have the same overall share of colluders in the local pool.
+- **Relay selection.** As a conservative baseline, the relay can choose colluders first. The cross-branch rule requires a recipient from each of five distinct branches other than the home branch. With unrestricted choice in the clustered case, the relay can achieve the same result by picking all five from a single branch.
+- **Random assignment.** A local node follows the rules and draws recipients once before delivery. It has no knowledge of who colludes. The relay cannot request another draw. For cross-branch assignment, the node samples five of the nine other branches without replacement, then picks one recipient at random from each.
+- **False acceptance.** The relay delivers nothing. Only colluders send false confirmations, yet enough receipts arrive to meet the threshold.
+- **False rejection.** The relay delivers successfully to every assigned recipient, but too few receipts arrive. The tables compare two cases. Either everyone confirms delivery truthfully, or all colluders withhold their receipts. A dash marks cases where the model specifies no selection strategy for an honest relay choosing its own recipients.
 
-| 同谋分布 | 分配方法 | 误通过 % | 无拒签时误拒 % | 同谋拒签时误拒 % |
+| Colluder distribution | Assignment | False acceptance (%) | False rejection without withholding (%) | False rejection with withholding (%) |
 |---|---|---:|---:|---:|
 """
     def rates(r):
         return ' | '.join(fmt(r[k]) for k in ('false_pass_pct','honest_reject_pct','reject_if_withhold_pct'))
-    for pattern,label in [('even','均匀'),('clustered','集中')]:
+    for pattern,label in [('even','Even'),('clustered','Clustered')]:
         for policy,name in POLICIES.items():
             doc+=f"| {label} | {name} | {rates(lookup[pattern,20,policy,5,3])} |\n"
     doc+="""
-集中情形的跨分支误通过恰好为零，因为本分支以外仅有一支含同谋，最多能拿到一份不实确认。均匀情形中，跨分支随机分配的误通过率反而略高于全池随机分配。不同分支不能证明不同控制人。上述零值不能外推到开放网络。
+In the clustered case, both cross-branch policies give a false acceptance rate of exactly zero. Only one other branch contains colluders, so the relay can collect at most one false confirmation. In the even case, random assignment across five other branches gives a slightly higher false acceptance rate than random assignment across the full pool. Different branches can share a controller. The model gives no reason to expect a zero rate on an open network.
 
-## 提高回执门槛会加重拒签造成的损失
+## Higher thresholds make withholding more costly
 
-以下各行都由本地节点随机指定五个不同外分支，每支一人。各支同谋比例相同。5 取 3 表示五位指定收件人中至少三位给出有效回执。
+In every row below, the local node randomly selects five distinct branches outside the home branch and one recipient from each. Every branch has the same share of colluders. A threshold of 3 of 5 requires valid receipts from at least three of the five assigned recipients.
 
-| 本地同谋 % | 回执丢失 % | 门槛 | 误通过 % | 无拒签时误拒 % | 同谋拒签时误拒 % |
+| Local colluders (%) | Receipt loss (%) | Threshold | False acceptance (%) | False rejection without withholding (%) | False rejection with withholding (%) |
 |---:|---:|---|---:|---:|---:|
 """
     for share,loss,k in [(s,5,3) for s in SHARES]+[(20,5,4),(20,5,5),(20,0,3),(20,15,3)]:
-        doc+=f"| {share} | {loss} | 5 取 {k} | {rates(lookup['even',share,'cross',loss,k])} |\n"
+        doc+=f"| {share} | {loss} | {k} of 5 | {rates(lookup['even',share,'cross',loss,k])} |\n"
     doc+="""
-## 结论只适用于指定收件人的指定片段
+## Each receipt covers one assigned recipient and one audio segment
 
-真实接收者仅能确认自己从指定中继收到约定内容。听众也可能从另一个上游听到相同音频。模型假设收据能区分本次分配、中继、接收者、片段和时间窗，去除重复，且收件人确实需要对应服务。即使五人都真实收听，也无法证明中继向其他人提供过服务。若中继只服务三位真实收件人且回执独立丢失 5%，仍有 0.95³ = 85.7375% 的机会满足 5 取 3。该结果只支持这三次投递。
+An honest recipient can only confirm receiving the agreed content from the designated relay. The listener might also hear the same audio from a different upstream peer. The model assumes that receipts identify the assignment, relay, recipient, segment and time window. It also assumes that the system discards duplicates and that recipients genuinely need the service.
 
-收据缺失可能来自网络丢失或拒签。单次未达标宜记为证据不足，允许以后用新的真实投递补充。不能依此识别或处罚特定作弊者。模型没有授予任何诚实收件人识别他人身份、揭露同谋或否决其他收据的能力。
+Even if all five recipients listen, their receipts cannot establish delivery to anyone else. If the relay serves only three genuine recipients and each receipt has an independent 5% chance of loss, the relay can still meet the 3-of-5 threshold with probability 0.95³ = 85.7375%. That result supports only those three deliveries.
 
-## 如何复跑和核查
+A missing receipt can reflect network loss or deliberate withholding. Treat a single missed threshold as insufficient evidence and allow new, genuine deliveries to supply further evidence. A failed check alone cannot identify a cheater or justify a penalty. The model gives honest recipients no way to identify other participants, expose colluders or veto other receipts.
 
-在本目录运行 `python3 -B receipt_audit.py`。脚本只使用 Python 标准库。CSV 的前三个概率列是理论百分比，带 sim_ 前缀的三列是抽样百分比。相同收件人样本用于比较各门槛和丢失率，不能把各行当成独立试验。极低概率可能在抽样中出现零次。
+## Reproducing and checking the results
 
-给定五人中有 j 名同谋，令 B(n) 为 n 次独立回执中至少达到门槛的概率，每次成功率为 1 减丢失率。未服务误通过为 B(j)，全部诚实确认时误拒为 1−B(5)，拒签时误拒为 1−B(5−j)。程序按抽得 j 的概率加权求和。同分支和全池使用超几何分布。外分支随机方法枚举所有五支组合并逐支计算分布。程序另用固定种子逐轮抽取收件人、模拟回执丢失，验证抽样结果与理论值的偏差。
+Run `python3 -B receipt_audit.py` from this directory. The script uses only the Python standard library. The first three probability columns in the CSV report theoretical percentages. The three columns with the `sim_` prefix report simulated percentages. The script reuses the same recipient samples across thresholds and loss rates, so the rows are statistically dependent. Very rare events may never occur in the sample.
 
-本实验不模拟真实账户、候选池形成、网络投递失败、关联丢包、分配者失信、长期重试、身份独立性或真实对抗。没有把本表概率乘到网络实验送达率上。
+Suppose *j* of the five recipients collude. Let *B(n)* be the probability that at least the required number of receipts arrive out of *n* independent attempts. Each attempt succeeds with probability one minus the receipt loss rate.
+
+- False acceptance when the relay delivers nothing has probability *B(j)*.
+- False rejection when everyone confirms delivery has probability *1 − B(5)*.
+- False rejection when all colluders withhold receipts has probability *1 − B(5 − j)*.
+
+The script averages each result over the probability distribution of *j*. Random draws from the home branch or the full pool follow a hypergeometric distribution. For random cross-branch assignment, the script enumerates every combination of five other branches and builds the distribution one branch at a time. It also uses fixed seeds to draw recipients and simulate receipt loss in each trial, then checks the deviations from the theoretical values.
+
+The experiment does not model real accounts, candidate pool formation, network failures during content delivery, correlated loss, dishonest assignment, long-term retries, independent control of identities or real adversaries. The analysis does not multiply these probabilities by the delivery rates from the network experiments.
 """
     (DIR/'receipt_audit.md').write_text(doc,encoding='utf-8')

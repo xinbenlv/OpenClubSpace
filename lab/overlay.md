@@ -1,34 +1,34 @@
-# 一万名听众能否自行找到三条上游连接？
+# Can 10,000 listeners each find three upstream connections on their own?
 
-[离线模型](overlay.py)仅检验拓扑与上传容量。[逐轮结果](overlay.csv)记录了 40 次模拟，每次分入场和修复两个阶段。运行 `python3 overlay.py` 即可复现。Python 标准库，种子 71–75，无网络请求，无音频设备。
+The [offline model](overlay.py) tests only network topology and upload capacity. The [per-run results](overlay.csv) cover 40 simulations, each with a join phase and a repair phase. Run `python3 overlay.py` to reproduce the results. The script uses the Python standard library and seeds 71–75. It makes no network requests and requires no audio devices.
 
-## 结果取决于可用上传和本地发现
+## Coverage depends on available upload capacity and local peer discovery
 
-各格依次为至少 1 路、至少 2 路、3 路的听众比例（%）。入场以全部 10,000 人为分母。退出后以剩余听众为分母。表格对各次比例取等权平均。
+Each cell in the last two columns gives the percentages of listeners with at least one, at least two and exactly three upstream connections, in that order. The join figures include all 10,000 listeners. The repair figures include only those who remained after the relays left. Each run carries equal weight in the averages.
 
-| 志愿者比例 | 每名志愿者可用于转发的净上行 | 联系人提供转介 | 入场 | 移除一成转发者并修复 |
+| Volunteers | Net upload capacity per volunteer for relaying | Referrals from contacts | On joining | After removing 10% of relays and repairing connections |
 |---|---:|---|---|---|
-| 25% | 160 kbps | 否 | 1.43 / 0.13 / 0.01 | 1.02 / 0.09 / 0.01 |
-| 25% | 160 kbps | 是 | 1.00 / 0.64 / 0.33 | 1.20 / 0.61 / 0.25 |
-| 25% | 320 kbps | 否 | 12.08 / 1.27 / 0.10 | 8.57 / 0.74 / 0.06 |
-| 25% | 320 kbps | 是 | 6.65 / 4.67 / 3.10 | 8.31 / 4.43 / 1.99 |
-| 60% | 160 kbps | 否 | 18.72 / 4.17 / 0.79 | 19.65 / 4.52 / 0.72 |
-| 60% | 160 kbps | 是 | 12.91 / 11.94 / 10.74 | 13.36 / 9.74 / 6.18 |
-| 60% | 320 kbps | 否 | 53.77 / 18.07 / 3.82 | 63.03 / 25.62 / 5.73 |
-| 60% | 320 kbps | 是 | 100.00 / 99.99 / 99.96 | 99.61 / 99.26 / 95.48 |
+| 25% | 160 kbps | No | 1.43 / 0.13 / 0.01 | 1.02 / 0.09 / 0.01 |
+| 25% | 160 kbps | Yes | 1.00 / 0.64 / 0.33 | 1.20 / 0.61 / 0.25 |
+| 25% | 320 kbps | No | 12.08 / 1.27 / 0.10 | 8.57 / 0.74 / 0.06 |
+| 25% | 320 kbps | Yes | 6.65 / 4.67 / 3.10 | 8.31 / 4.43 / 1.99 |
+| 60% | 160 kbps | No | 18.72 / 4.17 / 0.79 | 19.65 / 4.52 / 0.72 |
+| 60% | 160 kbps | Yes | 12.91 / 11.94 / 10.74 | 13.36 / 9.74 / 6.18 |
+| 60% | 320 kbps | No | 53.77 / 18.07 / 3.82 | 63.03 / 25.62 / 5.73 |
+| 60% | 320 kbps | Yes | 100.00 / 99.99 / 99.96 | 99.61 / 99.26 / 95.48 |
 
-最高配置中，每次移除 288–353 人。修复后三路覆盖在 90.65%–97.29% 之间。最差一次仍有 117 名幸存者找不到任何上游。五个种子不足以估计生产环境故障概率。
+With 60% volunteers, 320 kbps each and referrals enabled, 288–353 relays left in each run. After repair, 90.65%–97.29% of the remaining listeners had three upstream connections. In the worst run, 117 listeners still had no upstream connection. Five seeds are too few to estimate the probability of failure in production.
 
-## 模型如何发现中继并记账？
+## How do listeners find relays and reserve capacity?
 
-1. 一名参与者提供混音源，可用于分发的净上行 1,200 kbps，模拟期间始终在线。源之外的参与者依次到来，按独立概率自愿提供 160 或 320 kbps。没有媒体服务器。
-2. 模型预设每人由先前参与者随机提供最多四个联系人，且控制连接可达。每位联系人可以转交最近八位直接联系人的信息。首次最多问询 36 位候选。联系名单可包含未接通媒体的成员。此处用随机邀请图近似外部介绍，没有实现初次寻址或 gossip 协议。
-3. 每人只选择先加入、收到完整流、有余量的不同上游，优先保留旧连接，再选择层数较浅的节点。所有可用路径最多 12 跳。不同上游仍可能共享更早的祖先。每人最多占三条入边。
-4. 完整流为 40 kbps。单路占两格，每格 20 kbps。两路各发一半。第三路保留一格供接替其中一半。节点为所有预留记账，拒绝超额分配。三路全覆盖需要每名听众平均贡献约 60 kbps，25% × 160 仅有 40 kbps。贪心调度先满足早到者的冗余，在低容量场景可能让更多人完全收不到流。
-5. 模型同时移除有预约的非源中继中的随机一成（四舍五入，含只提供备用的节点）。幸存者按加入顺序各重试一次，先结清旧预约，再参照原联系人、更新后的转介和旧上游重选。模型允许曾未入网者重试，因此部分比例可能上升。每次都核验无环、可达、层数、预约账目和容量。
+1. One participant supplies the mixed stream, stays online throughout the simulation and has 1,200 kbps of net upload capacity for distribution. The other participants arrive one at a time. Each independently volunteers with the specified probability and contributes 160 or 320 kbps if selected. There is no media server.
+2. Each newcomer starts with up to four contacts drawn at random from earlier participants. The model assumes that control connections work. Each contact can refer the newcomer to its eight most recent direct contacts, for up to 36 initial candidates. The list can include participants who have yet to receive the stream. A random invitation graph approximates introductions from outside the network. The model omits initial address discovery and gossip protocols.
+3. Listeners choose up to three distinct upstream peers. Each peer must have joined earlier, receive the full stream and have spare capacity. Listeners prefer existing connections, then peers closer to the source. All usable paths span at most 12 hops. Different upstream peers can share ancestors.
+4. A full stream requires 40 kbps. A single upstream peer reserves two 20 kbps slots. With two peers, each sends half the stream. A third peer reserves one slot to take over either half. Each node accounts for every reservation and rejects requests that would exceed its capacity. Giving every listener three connections requires an average contribution of about 60 kbps per listener. At 25% participation, 25% × 160 kbps yields only 40 kbps. The greedy scheduler gives early arrivals redundancy first, which can leave more listeners without any stream when capacity is scarce.
+5. The model simultaneously removes a random 10% of relays with reservations, rounded to the nearest whole relay. This includes standbys and excludes the source. Each remaining listener retries once in arrival order, releasing old reservations before choosing from the original contacts, updated referrals and previous upstream peers. Even listeners who initially failed to connect can retry, so coverage can increase. Each run checks for cycles and verifies reachability, depth, reservation totals and capacity limits.
 
-## 结果能支持哪些判断？
+## What can we conclude?
 
-高比例志愿者、较充裕的上传和有效转介同时存在时，本地选择有机会构成大规模多上游网络。低容量下，先满足基本覆盖再补冗余值得另测。
+When enough participants volunteer, upload capacity is ample and referrals work, local choices can build a large network with multiple upstream connections per listener. With less capacity, a useful next experiment would prioritize basic coverage before adding redundancy.
 
-模拟采用顺序执行和即时状态通知，未计入发现、换路和追赶数据的时间。模型没有测量 NAT、接入阻塞、浏览器休眠、源退出、丢包或音频端到端延迟。结果无法保证十秒内恢复。连接数量也不等于彼此独立的端到端路径。
+The simulation processes listeners sequentially and propagates state changes instantly. It omits the time needed to discover peers, switch paths and catch up on missed data. It does not measure NAT effects, access network congestion, browser suspension, source departure, packet loss or end-to-end audio latency. These results cannot guarantee recovery within ten seconds. The number of upstream connections alone cannot establish how many independent end-to-end paths exist.

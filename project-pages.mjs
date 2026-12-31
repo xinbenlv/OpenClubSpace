@@ -1,4 +1,4 @@
-// 只渲染仓库内的固定模板。请求参数和房间数据不参与生成页面。
+// Render fixed repository templates. Request parameters can select a variant but never supply page content.
 const read = name => Bun.file(import.meta.dir + '/public/' + name).text()
 const home = 'https://openclubspace.org'
 const mark = await read('icon.svg')
@@ -9,7 +9,7 @@ export const themeHash = new Bun.CryptoHasher('sha256').update(bootstrap).digest
 const base = '<script>' + bootstrap + '</script><style>' + await read('base.css') + '</style>'
 const branded = html => html.replace('{{mark}}',mark).replace('{{theme}}',theme)
 const metadata = (await read('metadata.html')).replace('{{base}}',base)
-// 官网只内嵌实际用到的 SVG 符号。
+// Inline only the SVG symbols the project site uses.
 const art = await read('art.svg')
 function withArt(html, sheet) {
   const svg = sheet.replace('<svg ', '<svg id="room-art" width="0" height="0" aria-hidden="true" style="position:absolute" ')
@@ -146,6 +146,7 @@ async function render(zh, page='home') {
     otherPath:(zh ? '/' : '/zh/')+suffix, otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文',
     articlePath:root+'how-it-works/', homePath:root, resourcesPath:root+'resources/',
     resourcesLabel:zh ? '资料库' : 'Resources',
+    guide:zh ? 'README.zh-CN.md' : 'DEVELOPMENT.md',
     back:zh ? '项目主页' : 'Project home', start:zh ? '启动应用' : 'Start app',
     sourcesTitle:zh ? '资料与源码' : 'Sources and further reading',
     ...experimentCopy(zh)
@@ -169,7 +170,7 @@ async function render(zh, page='home') {
   return localized.transform(new Response(html)).text()
 }
 
-// 启动时渲染一次。抓取器不必运行 JavaScript。
+// Render once at startup so crawlers can read the pages without JavaScript.
 export const projectPages = new Map([
   ['/project.html', await render(false)],
   ['/project-zh.html', await render(true)],

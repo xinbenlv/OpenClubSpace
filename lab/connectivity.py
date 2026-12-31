@@ -1,4 +1,4 @@
-"""OpenClubSpace 连接性灵敏度仿真，纯离线。所有分布均为人为设置的试验参数。"""
+"""Offline sensitivity analysis of OpenClubSpace connectivity using synthetic distributions."""
 import csv
 import random
 from itertools import combinations
@@ -6,18 +6,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 N, SEED = 50_000, 8472
-# 档位 -> IPv4-only、IPv6-only、双栈、IPv4 严格映射、UDP 禁用、禁用 UDP 时也封锁 TURN/TLS
+# Scenario: IPv4 only, IPv6 only, dual stack, strict IPv4 mapping, UDP blocked,
+# and the probability that TURN/TLS is also blocked when UDP is blocked.
 LOADS = {
-    '混合': (.35, .15, .50, .40, .05, .02),
-    '高限制': (.55, .20, .25, .75, .20, .05),
+    'mixed': (.35, .15, .50, .40, .05, .02),
+    'restricted': (.55, .20, .25, .75, .20, .05),
 }
-# 标签，允许的传输等级，独立 TURN 池数量，是否另加 5% 全池同时故障
+# Label, maximum transport level, independent TURN pools, extra 5% risk of a shared outage.
 MODES = [
-    ('仅直连', 0, 0, False),
-    ('加 UDP，1 池', 1, 1, False),
-    ('加 TLS，1 池', 2, 1, False),
-    ('加 TLS，3 池', 2, 3, False),
-    ('3 池加共同故障', 2, 3, True),
+    ('Direct only', 0, 0, False),
+    ('TURN/UDP (1 pool)', 1, 1, False),
+    ('TURN/TLS fallback (1 pool)', 2, 1, False),
+    ('TURN/TLS fallback (3 pools)', 2, 3, False),
+    ('3 pools with shared outage risk', 2, 3, True),
 ]
 POOL_FAIL, COMMON_FAIL, BUSY = .05, .05, .20
 PAIRS = list(combinations(range(10), 2))
@@ -34,7 +35,7 @@ def endpoint(rng, load):
 
 
 def transport(a, b):
-    """0 直连，1 需要 TURN/UDP，2 需要 TURN/TLS 回退，3 无路径。"""
+    """Return 0 for direct, 1 for TURN/UDP, 2 for TURN/TLS fallback, or 3 for no path."""
     if not a[2] or not b[2]:
         return 2 if (a[2] or a[3]) and (b[2] or b[3]) else 3
     common = a[0] & b[0]
@@ -44,7 +45,7 @@ def transport(a, b):
 
 
 def disjoint(links, level, pools):
-    # 允许优化分配。每条 TURN 路径占用一个不同的池。
+    # Assume an optimal assignment, with a distinct pool for each TURN path.
     return links[0] + min(pools, sum(links[1:level + 1]))
 
 
