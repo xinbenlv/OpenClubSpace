@@ -57,7 +57,7 @@ test('reordered, duplicate, lost and late frames keep their slots until source c
   audio.close()
 })
 
-function audioGraph(t) {
+function audioGraph(t,mediaOutput=false) {
   const previous={window:globalThis.window,Audio:globalThis.Audio,MediaStream:globalThis.MediaStream}
   t.after(()=>{
     for (const [key,value] of Object.entries(previous)) {
@@ -86,10 +86,52 @@ function audioGraph(t) {
     pause(){this.paused=true}
   }
   globalThis.MediaStream=class {constructor([track]){this.track=track}}
+  if (mediaOutput) {
+    globalThis.window.HTMLMediaElement=globalThis.Audio
+    globalThis.Audio.prototype.setSinkId=async function(id) {
+      if (id==='gone') throw Error('unavailable')
+      this.sinkId=id
+    }
+    globalThis.Audio.prototype.play=async function() {this.paused=false}
+    context.createMediaStreamDestination=()=>{
+      const track={stop(){this.stopped=true}}
+      return node({stream:{getTracks:()=>[track]}})
+    }
+  }
   const audio=createAudio()
   t.after(()=>audio.close())
   return {audio,context,media,sources,processors,scheduled}
 }
+
+test('media element fallback switches both listener and stage playback without a second audible path', async t=>{
+  const {audio,context,media,sources,scheduled}=audioGraph(t,true)
+  const payload=Buffer.alloc(1600,128).toString('base64')
+  assert(audio.canSetOutput)
+  audio.packet('mix',0,payload)
+  const [bus]=scheduled[0].outputs
+  assert.deepEqual([...bus.outputs],[context.destination])
+  await assert.rejects(audio.setOutput('gone'))
+  assert.equal(media[0].srcObject,null)
+  assert.deepEqual([...bus.outputs],[context.destination])
+  await audio.setOutput('headset')
+  const [bridge]=bus.outputs
+  const [track]=bridge.stream.getTracks()
+  assert.equal(media[1].srcObject,bridge.stream)
+  assert.equal(media[1].sinkId,'headset')
+  assert.equal(bus.outputs.size,1)
+  audio.route(['guest'],[])
+  audio.input('guest',{})
+  const [meter]=sources[0].outputs
+  const [direct]=meter.outputs
+  assert.deepEqual([...direct.outputs],[bus])
+  assert.equal(media[2].muted,true)
+  await assert.rejects(audio.setOutput('gone'))
+  assert.deepEqual([...bus.outputs],[bridge])
+  await audio.setOutput('')
+  assert.equal(track.stopped,true)
+  assert.equal(media[1].srcObject,null)
+  assert.deepEqual([...bus.outputs],[context.destination])
+})
 
 test('one remote monitor per track, no microphone monitor and no mixed playback on stage', t=>{
   const {audio,context,media,sources,scheduled}=audioGraph(t)

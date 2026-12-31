@@ -12,6 +12,7 @@ The project site uses `.org`, the voice app uses `.app` and `.com` redirects to 
 
 ## Audio and permissions
 
+- **Device selection.** Open **Audio settings** from the connection count or the bottom audio control when visible. Each browser stores microphone and speaker preferences locally and joins muted. While muted, selecting an input or granting microphone access to list devices must never publish audio. If the browser cannot switch outputs, use the operating system's output selector.
 - **Signaling and roles.** The Bun process exchanges short-lived signaling messages over WebSockets. Browsers sign invites, role changes, audio packets and receipts. Clients merge cached role changes on reconnect. Disconnected groups may disagree temporarily. Signatures cannot establish whether the event history is complete.
 - **On stage.** Speakers exchange native WebRTC audio directly with local monitoring off. Taking the stage cancels queued audience audio. Stepping down skips mixed packets that include the local speaker. Headphones help prevent another microphone from picking up speaker output.
 - **In the audience.** A browser mixes the stage into 16 kHz mono audio and signs a packet every 100 ms. Listeners buffer about 300 ms. The current encoding uses about 171 kbps per DataChannel stream, plus signatures and protocol overhead.
@@ -39,6 +40,7 @@ node tests/identity.cjs http://127.0.0.1:36789
 node tests/pair.cjs http://127.0.0.1:36789
 node tests/pair-manual.cjs http://127.0.0.1:36789
 node tests/social.cjs http://127.0.0.1:36789
+node tests/audio-devices.cjs http://127.0.0.1:36789
 node tests/playback.cjs http://127.0.0.1:36789
 node tests/debug.cjs http://127.0.0.1:36789
 node tests/onset.cjs http://127.0.0.1:36789

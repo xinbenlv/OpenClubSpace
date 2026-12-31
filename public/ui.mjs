@@ -25,11 +25,12 @@ const markup = new WeakMap()
 function put(id, html) {
   const node = el(id)
   if (markup.get(node) === html) return
-  const focus = node.contains(document.activeElement) && document.activeElement.dataset
+  const active = node.contains(document.activeElement) && document.activeElement
+  const focus = active?.dataset
   node.innerHTML = html
   markup.set(node, html)
   if (focus) {
-    const next = Array.from(node.querySelectorAll('button')).find(b =>
+    const next = active.tagName==='SELECT' ? el(active.id) : Array.from(node.querySelectorAll('button')).find(b =>
       b.dataset.id === focus.id && b.dataset.action === focus.action)
     next?.focus({preventScroll:true})
   }
@@ -64,6 +65,7 @@ function show(action,id) {
   panel.scrollTop = 0
   if (action === 'search') el('query').focus()
   if (action === 'edit') el('edit-name').focus()
+  if (action === 'network') dispatch('list-audio')
 }
 function changeAvatar(id) {
   avatar = validAvatar(id) ? id : (avatar + 1 + Math.floor(Math.random()*27)) % 28
@@ -240,6 +242,37 @@ function relayControl() {
   return '<p class="hint">' + t('relayHint') + '</p>' +
     button('relay',state.relay?t('relayOff'):t('relayOn'),'btn '+(state.relay?'soft':'outline'))
 }
+function audioSettings() {
+  const d=state.devices
+  function chooser(input) {
+    const label=t(input?'micDevice':'speakerDevice')
+    const id=input?'mic-device':'speaker-device'
+    const list=input?d.inputs:d.outputs
+    const available=input?d.canList:d.canOutput
+    const selected=available?(input?d.input:d.output):''
+    const busy=input?state.micBusy:d.switching
+    const fallback=!input && d.fallback
+    const option=(key,name)=>'<option value="'+escape(key)+'"'+(!fallback && key===selected?' selected':'')+'>'+escape(name)+'</option>'
+    let options=option('',t('systemDevice'))
+    if (fallback) {
+      options+='<option disabled selected>'+t('outputDefault')+'</option>'
+    } else if (selected && !list.some(device=>device.deviceId===selected)) {
+      options+=option(selected,t(d.scanned && d.permission?'missingDevice':'savedDevice'))
+    }
+    if (available) list.forEach(({deviceId,label:name},i)=>{
+      options+=option(deviceId,name || label+' '+(i+1))
+    })
+    return '<div class="audio-field"><label for="'+id+'">'+icon(input?'mic':'headphones',17)+label+
+      (busy?' · '+t('changingDevice'):'')+'</label><select id="'+id+'"'+
+      (busy || !available || d.checking?' disabled':'')+'>'+options+'</select></div>'+
+      (available?'':'<p>'+t(input?'systemInput':'systemOutput')+'</p>')
+  }
+  const reveal=d.scanned && !d.permission && state.muted && d.canList
+  return '<div class="audio-devices">'+chooser(true)+chooser(false)+
+    (d.canPick?button('select-output',t('chooseOutput'),'device-link','','',d.switching):'')+
+    (reveal?'<p>'+t('allowHint')+'</p>'+button('reveal-audio',t('allowDevices'),'btn soft','','',d.checking || state.micBusy):
+      '<p>'+t('deviceHint')+'</p>')+'</div>'
+}
 function updatePanel() {
   if (!view) return
   let title, html
@@ -270,8 +303,9 @@ function updatePanel() {
     }
     case 'network':
       title = t('network')
-      html = `<p>${t(state.status)} · ${connectionsLabel(state.connections)}</p>` +
+      html = audioSettings() +
         button('resume',icon('headphones')+t('resume'),'btn primary') +
+        `<p>${t(state.status)} · ${connectionsLabel(state.connections)}</p>` +
         (person(state.me)?.role === 'listener' ? relayControl() : '') +
         '<p class="hint">' + t(state.publicRoom?'publicHint':'connectionHint') + '</p>' +
         '<p class="hint">' + t(state.publicRoom?'publicPrivacy':'privacy') + '</p>'
@@ -401,8 +435,9 @@ export function render(next) {
   el('empty').hidden = listeners.length !== 0
   put('listeners',listeners.slice(0,16).map(p=>tile(p)).join(''))
   el('all').hidden = listeners.length <= 16
+  const audioStatus=listener ? (state.relay?t('relaying'):'') : muted?t('micOff'):t('micOn')
   put('audio-status',button('network',icon(listener?'headphones':muted?'mute':'mic')+
-    (listener ? (state.relay?t('relaying'):t('settings')) : muted?t('micOff'):t('micOn')),'audio-control','',t('network')))
+    (audioStatus?audioStatus+' · ':'')+t('network')+icon('down',15),'audio-control'))
   let tools = ''
   if (myself) {
     tools += listener
@@ -436,6 +471,10 @@ export function setup(send) {
     }
   })
   panel.addEventListener('cancel', () => { view = null })
+  panel.addEventListener('change',e=>{
+    if (e.target.id==='mic-device') dispatch('select-input',e.target.value)
+    if (e.target.id==='speaker-device') dispatch('select-output',e.target.value)
+  })
   panel.addEventListener('click', e => {
     if (e.target !== panel) return
     const r = panel.getBoundingClientRect()

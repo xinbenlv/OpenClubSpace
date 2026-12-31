@@ -21,11 +21,19 @@ Open [localhost](http://127.0.0.1:36789) in Safari, Chrome or Firefox. See the [
 | [Open lounge](https://openclubspace.app/#lobby) | Select **Join open lounge**. A nickname is optional. Anyone can join. | 10 seats, no host |
 | [Private room](https://openclubspace.app/) | Enter a nickname and topic, then select **Create room** and **Share room**. Send the link privately. | 16 people, including up to 10 on stage |
 
-Everyone starts muted. Listeners can raise a hand. Hosts and co-hosts can invite speakers from **Requests** or a profile. Accepting an invitation leaves the microphone off until the speaker enables it. Use **Audio** to resume playback or volunteer to relay audio. For a first call, try three to five devices with headphones. Keep the page in the foreground on mobile.
+Everyone starts muted. Listeners can raise a hand. Hosts and co-hosts can invite speakers from **Requests** or a profile. Accepting an invitation leaves the microphone off until the speaker enables it. For a first call, try three to five devices with headphones. Keep the page in the foreground on mobile.
 
 Save the invitation to rejoin from the same browser. A host can appoint co-hosts. If the host disconnects, an online co-host takes over without gaining ownership. If all hosts go offline, speakers can keep talking and mixing audio. New stage invitations pause.
 
 Use the top bar to switch languages or themes during a call. Select your avatar to rename yourself or choose from 28 built-in portraits. Use the smile button to react, or select a speaker to send them an emoji. A ninja marks each active speaker, even when several people talk at once. Reduced motion keeps the indicators still.
+
+## Choose a microphone and speaker
+
+In a room, open **Audio settings** from the connection count or the audio control in the bottom bar when visible. Choose input and output separately. For example, use your built-in microphone and listen through Bluetooth headphones. If your browser cannot switch outputs, choose the playback device in your system settings. Listeners can also resume playback or volunteer to relay audio.
+
+Your browser saves device preferences locally. You still join muted. While muted, you can select a microphone or grant microphone access to list devices without sending audio to the room.
+
+If the selected microphone disconnects, turn it on again after reconnecting. If the selected speaker disappears, playback can move to the system default until the speaker returns.
 
 ## Identity and privacy
 

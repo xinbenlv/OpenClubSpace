@@ -19,7 +19,56 @@ export function createAudio() {
   let mixing = new Set()
   let closed = false
 
+  // All audible paths share one output. Never route the microphone or
+  // outgoing relay mix through the speaker selector.
+  const nativeSink = typeof context.setSinkId === 'function'
+  const mediaSink = !nativeSink && typeof window.HTMLMediaElement?.prototype.setSinkId === 'function'
+    && typeof context.createMediaStreamDestination === 'function'
+  const output = mediaSink ? context.createGain() : context.destination
+  if (mediaSink) output.connect(context.destination)
+  let player, bridge
+  function releasePlayer() {
+    if (!player) return
+    player.pause()
+    player.srcObject = null
+    bridge.stream.getTracks().forEach(track => track.stop())
+    player = bridge = null
+  }
+  async function setOutput(id) {
+    if (nativeSink) return context.setSinkId(id)
+    if (!mediaSink || closed) throw Error('unsupported')
+    if (!id) {
+      output.disconnect()
+      releasePlayer()
+      output.connect(context.destination)
+    } else if (player) {
+      await player.setSinkId(id)
+    } else {
+      // Some browsers only implement sink selection on media elements.
+      // Prepare a silent destination before switching the single live bus.
+      const element = new Audio()
+      const dest = context.createMediaStreamDestination()
+      try {
+        element.srcObject = dest.stream
+        await element.setSinkId(id)
+        if (closed) throw Error('closed')
+        await element.play()
+        if (closed) throw Error('closed')
+        output.disconnect()
+        output.connect(dest)
+        player = element
+        bridge = dest
+      } catch (e) {
+        element.pause()
+        element.srcObject = null
+        dest.stream.getTracks().forEach(track => track.stop())
+        throw e
+      }
+    }
+  }
+
   function resume() {
+    if (player?.paused) player.play().catch(() => {})
     if (!closed && context.state !== 'running') return context.resume().catch(() => {})
   }
   resume() // Called synchronously from the join gesture.
@@ -79,7 +128,7 @@ export function createAudio() {
     applyRoute(id, entry)
     source.connect(meter)
     // The microphone has no edge to the direct monitor, even at zero gain.
-    if (entry.direct) meter.connect(entry.direct).connect(context.destination)
+    if (entry.direct) meter.connect(entry.direct).connect(output)
     // Keep the analyser terminal on the local input. Chromium stops reading
     // an analyser wired solely to an idle mixer when nobody needs a relay.
     source.connect(entry.relay).connect(mix)
@@ -187,7 +236,7 @@ export function createAudio() {
     for (let i = 0; i < SAMPLES; i++) samples[i] = DECODE[bytes.charCodeAt(i)]
     const node = context.createBufferSource()
     node.buffer = buffer
-    node.connect(context.destination)
+    node.connect(output)
     queued.set(seq, node)
     node.onended = () => {
       if (queued.get(seq) === node) queued.delete(seq)
@@ -200,6 +249,7 @@ export function createAudio() {
   function close() {
     if (closed) return
     closed = true
+    releasePlayer()
     reset()
     capture(null)
     for (const id of inputs.keys()) input(id, null)
@@ -211,5 +261,6 @@ export function createAudio() {
       output:Number.isFinite(context.outputLatency) && Number.isFinite(context.baseLatency)
         ? (context.baseLatency+context.outputLatency)*1000 : null}
   }
-  return { resume, input, route, speaking, level, capture, packet, reset, close, timing }
+  return { resume, input, route, speaking, level, capture, packet, reset, close, timing,
+    canSetOutput: nativeSink || mediaSink, setOutput }
 }

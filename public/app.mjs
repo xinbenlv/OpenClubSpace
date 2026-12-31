@@ -7,6 +7,7 @@ import { browserIdentity, identityCode, deviceStatus } from './identity.mjs'
 import { createControl } from './control.mjs'
 import { issue, validate, extend, branch } from './ticket.mjs'
 import { createAudio } from './audio.mjs'
+import { audioDevices } from './audio-devices.mjs'
 import { mesh } from './mesh.mjs'
 import { broadcast } from './broadcast.mjs'
 
@@ -168,6 +169,7 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
   const tracks=new Map()
   let roster=[], online=false, closed=false, mic=null, shareUrl, syncedAt=Date.now()
   let micRequest=null, leaving=false
+  const devices=audioDevices({audio,read,save,paint,toast,lostInput})
   const state=ids=>publicRoom ? lobbyState(ids) : roles.state(ids)
   let info=state(people.keys()), mixer, active=false, transport, mix, since=Date.now()
   function prepare() {
@@ -254,32 +256,47 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
     mine.muted=true
     audio.input(self,null)
   }
-  async function microphone() {
-    if (micRequest || !active) return
-    if (mic) {mute();route();update();return}
+  function lostInput() {
+    if (!mic || closed) return
+    mute();route();update();toast('micLost')
+  }
+  async function microphone(id) {
+    const switching=id!==undefined
+    if (!switching && mic) {mute();route();update();return}
+    if (micRequest) return
+    // Changing a preference as a listener or muted speaker must never unmute.
+    if (switching && !mic) return devices.selectInput(id)
+    if (!active) return
     // Each request owns a unique generation, even after leaving and rejoining the stage.
     const request=micRequest={}
+    const selected=switching?id:devices.state.input
+    let stream
     try {
       audio.resume()
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,
-        autoGainControl:true,noiseSuppression:true},video:false})
-      if (request!==micRequest || closed || !active) {
-        for (const track of stream.getTracks()) track.stop()
-        return
-      }
+      paint()
+      const constraints={channelCount:1,echoCancellation:true,autoGainControl:true,noiseSuppression:true}
+      if (selected) constraints.deviceId={exact:selected}
+      stream=await navigator.mediaDevices.getUserMedia({audio:constraints,video:false})
+      if (request!==micRequest || closed || !active) return
       const track=stream.getAudioTracks()[0]
+      if (!track || track.readyState==='ended') throw Error('micUnavailable')
+      const previous=mic
+      audio.input(self,track,true)
       mic=track
+      stream=null
       mine.muted=false
-      audio.input(self,mic,true)
-      mic.onended=()=>{if (track===mic) {mute();route();update();toast('micLost')}}
+      mic.onended=()=>{if (track===mic) lostInput()}
+      if (previous && previous!==track) previous.stop()
+      if (switching) devices.selectInput(selected)
       route()
       update()
+      devices.scan()
     } catch {
       if (request!==micRequest) return
-      mute()
-      toast('micUnavailable')
+      toast(mic?'micSwitchFailed':selected?'micMissing':'micUnavailable')
     } finally {
-      if (request===micRequest) micRequest=null
+      stream?.getTracks().forEach(track=>track.stop())
+      if (request===micRequest) {micRequest=null;paint()}
     }
   }
   function route() {
@@ -335,10 +352,14 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
       !active&&!mix.recent()&&Date.now()-since>3500?'waitingAudio':'live'
     render({people:list,publicRoom,me:self,owner,host,mixer,title,status,online,invited:invites.includes(self)&&!!host,
       canManage,muted:!mic,raised:mine.raised,relay:mine.relay,connections:people.size-1,
-      seats:info.stage.length,debug:debug.snapshot()})
+      seats:info.stage.length,debug:debug.snapshot(),devices:devices.state,micBusy:!!micRequest})
   }
   async function dispatch(action,id) {
     if (closed || leaving) return
+    if (action==='list-audio') return devices.scan()
+    if (action==='reveal-audio') return devices.reveal()
+    if (action==='select-input') return microphone(id)
+    if (action==='select-output') return devices.setOutput(id)
     if(publicRoom && !['debug','exit','mic','share','resume','ignore','edit-profile','react','follow'].includes(action)) return
     switch(action) {
       case 'edit-profile': {
@@ -412,6 +433,7 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
     },
     status:(ok,ids)=>{online=ok;roster=ids;syncedAt=Date.now();route()},
     fatal:error=>quit(publicRoom && error==='roomFull'?'lobbyFull':error,false)})
+  devices.start()
   route()
   const display=setInterval(()=>{
     if (active&&mic&&audio.speaking(self)) all({kind:'activity'})
@@ -420,6 +442,7 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
   const sync=roles && setInterval(()=>{all({kind:'check',size:roles.snapshot().length})},15000)
   function dispose() {
     closed=true
+    devices.close()
     clearInterval(sync)
     clearInterval(display)
     mute()

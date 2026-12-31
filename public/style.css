@@ -266,6 +266,15 @@ dialog p{color:var(--quiet);margin-top:10px}
 .follow-mark{display:inline-flex;flex:none;align-items:center;justify-content:center;border-radius:50%;background:var(--soft);color:var(--accent);width:17px;height:17px}
 dialog .hint{font-size:13px;margin-top:18px}
 #panel-body>.btn{width:100%;margin-top:15px}
+.audio-devices{text-align:start}
+.audio-field+.audio-field{margin-top:15px}
+.audio-field label{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650;margin-bottom:6px}
+.audio-field label svg{color:var(--place)}
+.audio-field select{display:block;width:100%;min-width:0;max-width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px;text-overflow:ellipsis;cursor:pointer}
+.audio-field select:disabled{opacity:.7;cursor:default}
+.audio-devices p{font-size:14px;line-height:1.45}
+.audio-devices .btn{width:100%;margin-top:10px}
+.audio-devices .device-link{color:var(--place);font-weight:600;min-height:44px;font-size:14px}
 .picker{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:11px}
 .picked{border-radius:50%;box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--accent)}
 .request{gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}
