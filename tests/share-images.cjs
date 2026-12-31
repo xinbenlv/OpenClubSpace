@@ -10,6 +10,7 @@ const cards = [
   ['en', 'Voice rooms,', 'your way.', 'MIT OR Apache-2.0', 'No central audio server.'],
   ['zh', '你的社区，', '你的语音房。', 'MIT OR Apache-2.0', '无需中心音频服务器。'],
   ['app', 'One link.', 'Let’s talk.', 'No download or signup.', '免安装，免注册，链接即聊。'],
+  ['app-zh', '一个链接，', '一起聊聊。', '免安装，免注册。', '打开网页就能开聊。'],
   ['how-en', 'Ten people talking.', 'Can 10,000 listen?', 'A WebRTC relay simulation', 'with 10,000 listeners.'],
   ['how-zh', '十个人连麦，', '一万人怎么听？', 'WebRTC 语音中继', '与万人离线仿真'],
   ['resources-en', 'Project', 'resources.', 'Engineering notes, setup guides', 'and Open Graph images.'],
@@ -69,16 +70,16 @@ async function generate() {
         <aside class="relay">${relay}</aside><aside class="library">${portraits}</aside>
       </body>`)
     for (const [key,...lines] of cards) {
-      const theme = key==='app' || key.startsWith('how-') ? 'dark' : 'light'
+      const theme = key.startsWith('app') || key.startsWith('how-') ? 'dark' : 'light'
       await page.emulateMedia({colorScheme:theme})
       const fits = await page.evaluate(async ({key,lines,theme}) => {
         const $ = selector => document.querySelector(selector)
         document.documentElement.lang = key.endsWith('zh') ? 'zh-CN' : 'en'
         document.documentElement.dataset.theme = theme
-        document.body.className = key.includes('-') ? key.split('-')[0] : 'home'
+        document.body.className = key.startsWith('app') || !key.includes('-') ? 'home' : key.split('-')[0]
         document.querySelectorAll('main span, main em').forEach((node,i) => node.textContent = lines[i])
         $('footer b span').textContent = key==='app' ? 'Open source · 开源' : key.endsWith('zh') ? '开源项目' : 'Open source'
-        $('footer small').textContent = key==='app' ? 'openclubspace.app' : 'openclubspace.org'
+        $('footer small').textContent = key.startsWith('app') ? 'openclubspace.app' : 'openclubspace.org'
         await document.images[0].decode()
         await document.fonts.ready
         for (const el of [$('h1'),$('p')]) {
@@ -104,6 +105,31 @@ async function generate() {
       const name = 'og-'+key+'.png'
       writeFileSync(join(root,name),png)
       console.log(name,png.length,'bytes')
+    }
+    // Chat thumbnails are tiny. Compose a square around both faces, independently of the wide artwork.
+    await page.setViewportSize({width:800,height:800})
+    await page.setContent(`<!doctype html><meta charset="utf-8"><style>
+      ${read('base.css')}
+      body{width:800px;text-align:center;white-space:nowrap}
+      img{display:block;width:800px;height:552px;object-fit:cover;object-position:50% 48%}
+      h1{font:850 124px/1.4 var(--display);letter-spacing:-.03em}
+      h1:lang(zh){letter-spacing:.04em}
+      footer{font-size:27px;font-weight:700;color:var(--second)}
+    </style><body><img src="data:image/webp;base64,${read('lounge.webp','base64')}" alt="">
+    <h1></h1><footer><b></b> · github.com/xinbenlv/OpenClubSpace</footer></body>`)
+    for(const lang of ['zh','en']) {
+      assert(await page.evaluate(async lang=>{
+        document.documentElement.lang=lang
+        document.querySelector('h1').textContent=lang==='zh'?'一起聊聊':'Let’s talk.'
+        document.querySelector('b').textContent=lang==='zh'?'开源':'Open source'
+        await document.images[0].decode()
+        await document.fonts.ready
+        return document.body.scrollWidth<=800 && document.querySelector('footer').getBoundingClientRect().bottom<=780
+      }, lang))
+      const name='og-app-square-'+lang+'.jpg'
+      const jpg=await page.screenshot({type:'jpeg',quality:89,animations:'disabled'})
+      writeFileSync(join(root,name),jpg)
+      console.log(name,jpg.length,'bytes')
     }
   } finally {
     await browser.close()

@@ -24,8 +24,10 @@
 1. 官网、技术文章和资料库使用[启动时渲染](project-pages.mjs)与[元数据模板](public/metadata.html)。维护[首页](public/project.html)、[资料库](public/resources.html)及[中](public/story-zh.html)[英](public/story-en.html)正文。每个页面使用自身绝对网址作为 canonical，双向标记 en、zh-Hans 和默认英文。参考 [Google 多语言页面指南](https://developers.google.com/search/docs/specialty/international/localized-versions)。
 2. 应用在[入口 HTML](public/index.html)提供静态说明和 WebApplication 数据。开发者页介绍开源与自建，应用首页突出浏览器直接使用。服务器统一处理[域名与路径](server.mjs)。.com 指向 .org，避免生成第三套内容。
 3. 每篇新增文章都从同语言首页或资料库链接，并加入[官网站点地图](public/sitemap.xml)。[应用站点地图](https://openclubspace.app/sitemap.xml)只包含应用首页。两站分别声明抓取规则。[Google 站点地图指南](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)说明了提交方法。
-4. 更改标题或插画时，同步[分享图模板](tests/share-images.cjs)与图片描述。检查 [Open Graph](https://ogp.me/) 和 X 大图标签是否指向正确的绝对地址。资料库列出七张 1200 × 630 PNG。主页面不加载这些 PNG。
-5. 应用和官网的中英文首屏都直接链接到 [GitHub 仓库](https://github.com/xinbenlv/OpenClubSpace)。七张分享图和图片描述都要标明开源和完整仓库地址。
+4. 更改标题或插画时，同步[分享图模板](tests/share-images.cjs)与图片描述。检查 [Open Graph](https://ogp.me/) 和 X 大图标签是否指向正确的绝对地址。资料库列出八张 1200 × 630 PNG 和两张 800 × 800 JPEG。主页面不加载分享图。
+5. 应用和官网的中英文首屏都直接链接到 [GitHub 仓库](https://github.com/xinbenlv/OpenClubSpace)。全部分享图和图片描述都要标明开源和完整仓库地址。
+
+应用分享链接用 `lang=zh` 或 `lang=en` 指定预览语言，用 `card=square` 或 `card=wide` 指定比例。中文界面的分享按钮默认附带方图参数。无显式参数时，服务器对能识别的微信或 QQ 请求优先使用中文方图，其余按 Accept-Language 选择横图。X 始终使用横图。收件人界面沿用本地语言偏好。房间凭证只留在 # 后。抓取器可能缺少平台标识，已生成的预览可能有缓存。
 
 ## 每次发布前后检查什么？
 

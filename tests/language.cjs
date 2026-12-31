@@ -117,6 +117,13 @@ async function main() {
     await host.waitForFunction(() => Boolean(window.invitationText))
     const invitation = await host.evaluate(() => window.invitationText)
     assert(new URL(invitation).origin === new URL(host.url()).origin)
+    assert.equal(new URL(invitation).search,'?lang=en')
+    await host.selectOption(picker,'zh')
+    await host.evaluate(() => {window.invitationText = ''})
+    await host.click('#top [data-action="share"]')
+    await host.waitForFunction(() => Boolean(window.invitationText))
+    assert(await host.evaluate(() => new URL(window.invitationText).search==='?lang=zh&card=square' && !location.search))
+    await host.selectOption(picker,'en')
     step = 'Chinese invitation in independent browser'
     await guest.goto(invitation)
     await guest.locator('#home').waitFor()

@@ -1,6 +1,6 @@
 import { lobby, lobbyState } from './lobby.mjs'
 import { diagnostics } from './diagnostics.mjs'
-import { t } from './i18n.mjs'
+import { language, t } from './i18n.mjs'
 import { setup, welcome, render, toast, reaction } from './ui.mjs'
 import { createReactions, profileFields } from './social.mjs'
 import { browserIdentity, identityCode, deviceStatus } from './identity.mjs'
@@ -175,7 +175,10 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
   }
   if(!publicRoom) prepare()
   async function share() {
-    const link=shareUrl||url(ticket)
+    // A share target may fetch the preview without any identifying headers.
+    const preview=new URL(shareUrl||url(ticket))
+    preview.search=language==='zh'?'lang=zh&card=square':'lang=en'
+    const link=preview.href
     if (shareUrl) { shareUrl=null;prepare() }
     try {
       if (navigator.share && matchMedia('(pointer:coarse)').matches) {

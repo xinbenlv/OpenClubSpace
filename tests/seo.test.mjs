@@ -22,8 +22,8 @@ async function get(path, host = 'openclubspace.org', headers = {}) {
   return { headers:res.headers, type:res.headers['content-type'], body:Buffer.concat(chunks) }
 }
 
-async function page(path, host) {
-  const {body, type} = await get(path, host)
+async function page(path, host, headers) {
+  const {body, type} = await get(path, host, headers)
   expect(type).toContain('text/html')
   const meta = {}, links = {}, anchors = [], json = []
   let lang
@@ -113,7 +113,7 @@ test('应用首页使用免安装语音房分享卡片', async () => {
 })
 
 for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
-  test('资料库、文章、文档和七张分享图可双向访问 ' + locale, async () => {
+  test('资料库、文章、文档和十张分享图可双向访问 ' + locale, async () => {
     const path = root+'resources/'
     const article = root+'how-it-works/'
     for (const source of [root,article]) expect((await page(source)).anchors).toContain(path)
@@ -129,7 +129,15 @@ for (const [locale,root] of [['en','/'],['zh','/zh/']]) {
     expect(text).not.toContain('{{')
     checkCard(meta, 'resources-'+locale)
     const gallery = anchors.filter(href => href.endsWith('.png'))
-    expect(new Set(gallery).size).toBe(7)
+    expect(new Set(gallery).size).toBe(8)
+    const squares=anchors.filter(href=>href.endsWith('.jpg'))
+    expect(new Set(squares).size).toBe(2)
+    for (const href of squares) {
+      const url=new URL(href)
+      const {type,body}=await get(url.pathname,url.hostname)
+      expect(type).toBe('image/jpeg')
+      expect(body.readUInt16BE(0)).toBe(0xffd8)
+    }
     for (const href of gallery) {
       const url = new URL(href,org)
       const {type,body} = await get(url.pathname,url.hostname)
@@ -168,8 +176,42 @@ test('支持 Brotli 的浏览器和普通抓取器读取相同的静态内容', 
     const plain = await get(path,host,{'Accept-Encoding':'gzip, br;q=0'})
     const compressed = await get(path,host,{'Accept-Encoding':'gzip, br, zstd'})
     expect(plain.headers['content-encoding']).toBeUndefined()
-    expect(plain.headers.vary).toBe('Accept-Encoding')
+    expect(plain.headers.vary).toBe(host==='openclubspace.app' && path==='/' ? 'Accept-Encoding, Accept-Language, User-Agent' : 'Accept-Encoding')
     expect(compressed.headers['content-encoding']).toBe('br')
     expect(brotliDecompressSync(compressed.body).equals(plain.body)).toBe(true)
+  }
+})
+
+test('应用预览按公开参数、聊天客户端和语言偏好选择，X 保留横图', async () => {
+  const host='openclubspace.app'
+  for (const [query, agent, accept, zh, square] of [
+    ['', 'MicroMessenger/8.0', 'en-US',true,true],
+    ['', 'QQ/9.0', '',true,true],
+    ['?lang=en', 'WeChat/4', 'zh',false,true],
+    ['?lang=zh&card=square','', 'en-US',true,true],
+    ['?lang=zh&card=wide','MicroMessenger/8.0', 'en-US',true,false],
+    ['', 'Browser', 'en;q=0.6,zh-CN;q=0.9',true,false],
+    ['', 'Browser', 'zh;q=0,en',false,false],
+    ['?lang=untrusted&room=private-title','Browser','',false,false]
+  ]) {
+    const headers={'User-Agent':agent,'Accept-Language':accept}
+    const {lang,meta,json,links}=await page('/'+query,host,headers)
+    const wide=app+(zh?'og-app-zh.png':'og-app.png')
+    expect(lang).toBe(zh?'zh-CN':'en')
+    expect(meta['og:locale']).toBe(zh?'zh_CN':'en_US')
+    expect(meta['og:title']).toContain(zh?'一起聊聊':'Join a voice room')
+    expect(meta['og:description']).toContain(zh?'免注册':'No account')
+    expect(meta['og:image']).toBe(square?app+'og-app-square-'+(zh?'zh':'en')+'.jpg':wide)
+    expect(meta['og:image:type']).toBe(square?'image/jpeg':'image/png')
+    expect([meta['og:image:width'],meta['og:image:height']]).toEqual(square?['800','800']:['1200','630'])
+    expect(meta['twitter:image']).toBe(wide)
+    expect(meta['twitter:title']).toBe(meta['og:title'])
+    expect(links.canonical).toBe(app)
+    expect(JSON.parse(json[0]).image).toBe(wide)
+    const plain=await get('/'+query,host,headers)
+    expect(plain.headers['content-language']).toBe(lang)
+    expect(plain.body.toString()).not.toMatch(/private-title|untrusted|{{/)
+    const packed=await get('/'+query,host,{...headers,'Accept-Encoding':'br'})
+    expect(brotliDecompressSync(packed.body).equals(plain.body)).toBe(true)
   }
 })

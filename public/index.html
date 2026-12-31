@@ -1,33 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{appLanguage}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#131721">
   <meta name="robots" content="max-image-preview:large">
-  <meta property="og:locale" content="en_US">
+  <meta property="og:locale" content="{{locale}}">
   <meta name="referrer" content="no-referrer">
-  <title>OpenClubSpace · Voice rooms without downloads or signup</title>
+  <title>{{appTitle}}</title>
   <link rel="canonical" href="https://openclubspace.app/">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <meta name="description" content="Join the open lounge or invite friends to a browser voice room. No account or download required.">
+  <meta name="description" content="{{summary}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="OpenClubSpace">
-  <meta property="og:url" content="https://openclubspace.app/">
-  <meta property="og:title" content="OpenClubSpace · Join a voice room">
-  <meta property="og:description" content="Open the link to talk with friends in your browser. No account or download required.">
-  <meta property="og:image" content="https://openclubspace.app/og-app.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="Two little ninjas chatting on a rooftop. One link. Let’s talk. No download or signup. Open source · 开源 · github.com/xinbenlv/OpenClubSpace">
+  <meta property="og:url" content="{{url}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{summary}}">
+  <meta property="og:image" content="{{image}}">
+  <meta property="og:image:width" content="{{width}}">
+  <meta property="og:image:height" content="{{height}}">
+  <meta property="og:image:type" content="{{mime}}">
+  <meta property="og:image:alt" content="{{alt}}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="OpenClubSpace · Join a voice room">
-  <meta name="twitter:description" content="Join friends in a voice room from your browser.">
-  <meta name="twitter:image" content="https://openclubspace.app/og-app.png">
-  <meta name="twitter:image:alt" content="Two little ninjas chatting on a rooftop. One link. Let’s talk. No download or signup. Open source · 开源 · github.com/xinbenlv/OpenClubSpace">
+  <meta name="twitter:title" content="{{title}}">
+  <meta name="twitter:description" content="{{summary}}">
+  <meta name="twitter:image" content="{{wide}}">
+  <meta name="twitter:image:alt" content="{{wideAlt}}">
   <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"WebApplication","name":"OpenClubSpace","url":"https://openclubspace.app/","image":"https://openclubspace.app/og-app.png","description":"Talk with friends in a browser voice room. No download or sign-up required.","applicationCategory":"CommunicationApplication","operatingSystem":"Any","inLanguage":["en","zh-Hans"],"isAccessibleForFree":true,"license":"https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE","sameAs":"https://github.com/xinbenlv/OpenClubSpace"}
+    {"@context":"https://schema.org","@type":"WebApplication","name":"OpenClubSpace","url":"https://openclubspace.app/","image":"{{wide}}","description":"{{summary}}","applicationCategory":"CommunicationApplication","operatingSystem":"Any","inLanguage":["en","zh-Hans"],"isAccessibleForFree":true,"license":"https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE","sameAs":"https://github.com/xinbenlv/OpenClubSpace"}
   </script>
   {{base}}
   <link rel="preload" href="/lounge.webp" as="image" imagesrcset="/lounge-small.webp 640w, /lounge.webp 900w" imagesizes="(max-width: 700px) 95vw, 680px" fetchpriority="low">

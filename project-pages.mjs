@@ -17,7 +17,34 @@ function withArt(html, sheet) {
 }
 const project = branded(await read('project.html'))
 const app = branded(await read('index.html')).replace('{{base}}',base)
-export const appPage = withArt(app, art)
+// Render only fixed, public metadata at startup. Never interpolate user input or room data.
+function appPreview(zh, square) {
+  const root='https://openclubspace.app/'
+  const lang=zh?'zh':'en'
+  const wide=root+(zh?'og-app-zh.png':'og-app.png')
+  const wideAlt=zh?'两位小忍者在屋顶聊天。一个链接，一起聊聊。免安装，免注册。开源 · github.com/xinbenlv/OpenClubSpace'
+    :'Two little ninjas chatting on a rooftop. One link. Let’s talk. No download or signup. Open source · 开源 · github.com/xinbenlv/OpenClubSpace'
+  const squareAlt=zh?'屋顶上的两位小忍者。一起聊聊。开源 · github.com/xinbenlv/OpenClubSpace'
+    :'Two ninjas chatting on a rooftop. Let’s talk. Open source · github.com/xinbenlv/OpenClubSpace'
+  const values={
+    appLanguage:zh?'zh-CN':'en',locale:zh?'zh_CN':'en_US',
+    appTitle:zh?'OpenClubSpace · 免安装、免注册的网页语音房':'OpenClubSpace · Voice rooms without downloads or signup',
+    title:zh?'OpenClubSpace · 一个链接，一起聊聊':'OpenClubSpace · Join a voice room',
+    summary:zh?'免安装，免注册。点开链接就能和朋友语音聊天。免费开源，支持自建。'
+      :'Open the link to talk with friends in your browser. No account or download required.',
+    url:root+(square?'?lang='+lang+'&amp;card=square':zh?'?lang=zh':''),
+    image:square?root+'og-app-square-'+lang+'.jpg':wide, alt:square?squareAlt:wideAlt,
+    width:square?800:1200,height:square?800:630,mime:square?'image/jpeg':'image/png',wide,wideAlt
+  }
+  return withArt(app.replace(/{{(\w+)}}/g,(_,key)=>{
+    if(!Object.hasOwn(values,key)) throw Error('Missing app field '+key)
+    return values[key]
+  }),art)
+}
+export const appPages=new Map([
+  ['en',appPreview(false,false)],['zh',appPreview(true,false)],
+  ['en-square',appPreview(false,true)],['zh-square',appPreview(true,true)]
+])
 const subset = new HTMLRewriter().on('symbol', {element(node) {
   if (!project.includes('/art.svg#' + node.getAttribute('id') + '"')) node.remove()
 }})

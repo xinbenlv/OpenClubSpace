@@ -88,7 +88,8 @@ async function checkPublic(page, locale) {
     assert.equal(await page.locator('[data-action="' + action + '"]:visible').count(), 0)
   }
   assert.equal(await page.locator('#stage .owner, #listeners .tile').count(), 0)
-  assert((await share(page)) === new URL('/#lobby', page.url()).href)
+  const query=locale==='zh-CN'?'lang=zh&card=square':'lang=en'
+  assert((await share(page)) === new URL('/?'+query+'#lobby', page.url()).href)
 }
 
 async function main() {
@@ -151,6 +152,7 @@ async function main() {
     await separate.locator('#stage .owner').waitFor()
     await separate.locator('#tools [data-action="hands"]').waitFor()
     const privateLink = new URL(await share(separate))
+    assert.equal(privateLink.search,'?lang=zh&card=square')
     assert(privateLink.hash && privateLink.hash !== '#lobby')
 
     step = 'verify all direct audio connections'

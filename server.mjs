@@ -1,6 +1,6 @@
 // OpenClubSpace 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
 import { brotliCompressSync } from 'node:zlib'
-import { appPage, projectPages, themeHash } from './project-pages.mjs'
+import { appPages, projectPages, themeHash } from './project-pages.mjs'
 import { lobby, lobbyLimit } from './public/lobby.mjs'
 import { verify, validSignatureShape } from './public/control.mjs'
 
@@ -43,7 +43,7 @@ function bucket(limit, perSecond) {
 
 // 只预压缩固定的公开页面和首屏资源，通话中的请求不承担压缩开销。
 const compressed = new Map()
-for (const [path,html] of [['/index.html',appPage], ...projectPages])
+for (const [path,html] of [...appPages, ...projectPages])
   compressed.set(path, brotliCompressSync(html))
 for (const path of ['/style.css','/project.css','/story.css','/app.mjs','/project.mjs','/clubhouse-wave.svg',
     '/devices.mjs','/qr.mjs','/pairing.mjs','/identity.mjs','/social.mjs','/mesh.mjs','/ticket.mjs','/control.mjs']) {
@@ -51,23 +51,42 @@ for (const path of ['/style.css','/project.css','/story.css','/app.mjs','/projec
   compressed.set(path, brotliCompressSync(bytes))
 }
 
-async function serve(path, origin, head, encoding) {
+function previewKey(query,headers) {
+  const chat=/\b(?:MicroMessenger|WeChat|QQ)\b/i.test(headers.get('user-agent') || '')
+  let lang=query.get('lang')
+  if (lang!=='zh' && lang!=='en') {
+    lang=chat?'zh':'en'
+    let best=0
+    if (!chat) for(const part of (headers.get('accept-language') || '').split(',')) {
+      const match=/^\s*(zh|en)(?:-[a-z0-9]+)*\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(part)
+      const quality=match?Number(match[2]??1):0
+      if(quality>best) { lang=match[1].toLowerCase(); best=quality }
+    }
+  }
+  const square=query.get('card')==='square' || (chat && query.get('card')!=='wide')
+  return lang+(square?'-square':'')
+}
+
+async function serve(path, origin, head, headers, query) {
   if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
   if (path === '/') path = '/index.html'
   const project = projectPages.get(path)
-  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|(?:lounge(?:-small)?|avatars-[0-3]|faces)\.webp|club\.woff2|og-(?:app|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|(?:lounge(?:-small)?|avatars-[0-3]|faces)\.webp|club\.woff2|og-app-square-(?:zh|en)\.jpg|og-(?:app(?:-zh)?|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
     return new Response(null, { status: 404 })
-  const file = project ?? (path === '/index.html' ? appPage : Bun.file(import.meta.dir + '/public' + path))
+  const variant=path==='/index.html' ? previewKey(query,headers) : null
+  const key=variant || path
+  const file = project ?? appPages.get(key) ?? Bun.file(import.meta.dir + '/public' + path)
   if (typeof file !== 'string' && !(await file.exists())) return new Response(null, { status: 404 })
   const type = { html:'text/html', css:'text/css', mjs:'text/javascript', svg:'image/svg+xml',
-    webp:'image/webp', woff2:'font/woff2', png:'image/png', txt:'text/plain', xml:'application/xml' }
+    webp:'image/webp', woff2:'font/woff2', png:'image/png', jpg:'image/jpeg', txt:'text/plain', xml:'application/xml' }
   const ext = project ? 'html' : path.split('.').pop()
   const websocket = origin.replace(/^http/, 'ws')
-  const br = compressed.has(path) && /(?:^|,)\s*br\s*(?:,|$)/i.test(encoding)
-  return new Response(head ? null : br ? compressed.get(path) : file, { headers: {
-      ...(compressed.has(path) ? {'Vary':'Accept-Encoding'} : {}),
+  const br = compressed.has(key) && /(?:^|,)\s*br\s*(?:,|$)/i.test(headers.get('accept-encoding') || '')
+  return new Response(head ? null : br ? compressed.get(key) : file, { headers: {
+      ...(compressed.has(key) ? {'Vary':variant?'Accept-Encoding, Accept-Language, User-Agent':'Accept-Encoding'} : {}),
+      ...(variant ? {'Content-Language':variant.startsWith('zh')?'zh-CN':'en'} : {}),
       ...(br ? {'Content-Encoding':'br'} : {}),
-      'Content-Type': type[ext] + (['png','webp','woff2'].includes(ext) ? '' : '; charset=utf-8'),
+      'Content-Type': type[ext] + (['png','jpg','webp','woff2'].includes(ext) ? '' : '; charset=utf-8'),
       ...(project ? {'Content-Language':path.startsWith('/zh/') || path === '/project-zh.html' ? 'zh-CN' : 'en'} : {}),
       'Cache-Control': 'no-cache',
       'Content-Security-Policy': "default-src 'none'; script-src 'self' 'sha256-" + themeHash + "'; style-src 'self' 'unsafe-inline'; "
@@ -164,7 +183,7 @@ export function startServer({
           headers:{'Content-Type':(sitemap ? 'application/xml' : 'text/plain') + '; charset=utf-8'}
         })
       }
-      if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD', req.headers.get('accept-encoding') || '')
+      if (url.pathname !== '/signal') return serve(url.pathname, origin, req.method === 'HEAD', req.headers, url.searchParams)
       if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
       if (req.method !== 'GET' || req.headers.get('upgrade')?.toLowerCase() !== 'websocket')
         return new Response(null, { status: 426 })
