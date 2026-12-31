@@ -5,10 +5,11 @@
   <link rel="stylesheet" href="/story.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="{{homePath}}"><img src="/icon.svg" width="42" height="42" alt="">OpenClubSpace</a>
-    <nav>
+  <header class="wide">
+    <a class="logo" href="{{homePath}}">{{mark}}OpenClubSpace</a>
+    <nav class="right">
       <a class="start" href="https://openclubspace.app/">{{start}} ↗</a>
+      {{theme}}
       <a class="locale" href="{{otherPath}}" lang="{{otherLang}}" hreflang="{{otherLang}}">{{otherLabel}}</a>
     </nav>
   </header>
@@ -20,6 +21,7 @@
       <a href="#open-graph" data-zh="分享图">Open Graph images</a>
     </nav>
     <a class="feature" id="engineering" href="{{articlePath}}">
+      <span class="voices" aria-hidden="true"></span>
       <span class="category" data-zh="技术文章　/　WebRTC">ENGINEERING　/　WebRTC</span>
       <h2 data-zh="十个人连麦，一万人怎么听？">Ten people talking. Can 10,000 listen?</h2>
       <p data-zh="台上嘉宾直连，台下听众接力转发。切换 5 秒和 10 秒的播放期限，看看备用中继在万人仿真里能挽回多少音频。">Follow a voice from the microphone to the audience. Switch between 5 and 10 seconds to see how backup relays affect delivery in a 10,000-listener simulation.</p>
@@ -86,7 +88,7 @@
       </div>
     </section>
   </main>
-  <footer>
+  <footer class="wide">
     <a href="{{homePath}}">← {{back}}</a>
     <a href="https://openclubspace.app/">{{start}} ↗</a>
   </footer>

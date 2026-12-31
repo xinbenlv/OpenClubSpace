@@ -1,6 +1,6 @@
 // OpenClubSpace 静态站与临时信令。只在同一房间内转交协商消息，不接收媒体，不持久化成员。
 import { brotliCompressSync } from 'node:zlib'
-import { appPage, projectPages } from './project-pages.mjs'
+import { appPage, projectPages, themeHash } from './project-pages.mjs'
 import { lobby, lobbyLimit } from './public/lobby.mjs'
 import { verify } from './public/control.mjs'
 
@@ -54,7 +54,7 @@ async function serve(path, origin, head, encoding) {
   if (path === '/health') return new Response(head ? null : 'ok', { headers: { 'Cache-Control': 'no-store' } })
   if (path === '/') path = '/index.html'
   const project = projectPages.get(path)
-  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|(?:lounge|faces)\.webp|club\.woff2|og-(?:app|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
+  if (!project && !/^\/(?:index\.html|(?:style|project|story)\.css|(?:lounge(?:-small)?|avatars-[0-3]|faces)\.webp|club\.woff2|og-(?:app|(?:(?:how|resources)-)?(?:en|zh))\.png|robots\.txt|sitemap\.xml|[A-Za-z0-9_-][\w.-]*\.(?:mjs|svg))$/.test(path))
     return new Response(null, { status: 404 })
   const file = project ?? (path === '/index.html' ? appPage : Bun.file(import.meta.dir + '/public' + path))
   if (typeof file !== 'string' && !(await file.exists())) return new Response(null, { status: 404 })
@@ -69,7 +69,7 @@ async function serve(path, origin, head, encoding) {
       'Content-Type': type[ext] + (['png','webp','woff2'].includes(ext) ? '' : '; charset=utf-8'),
       ...(project ? {'Content-Language':path.startsWith('/zh/') || path === '/project-zh.html' ? 'zh-CN' : 'en'} : {}),
       'Cache-Control': 'no-cache',
-      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+      'Content-Security-Policy': "default-src 'none'; script-src 'self' 'sha256-" + themeHash + "'; style-src 'self' 'unsafe-inline'; "
         + "font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; "
         + "connect-src 'self' " + websocket + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       'X-Content-Type-Options': 'nosniff',

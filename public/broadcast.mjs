@@ -3,11 +3,19 @@ import { createScore } from './score.mjs'
 
 const bytes = () => crypto.randomUUID()
 const frameText = (room,f) => JSON.stringify(['earshot/mix/1',room,f.source,f.seq,f.at,f.leads,f.voice])
+// Optional negative hint for a peer who switched from stage to audience while
+// a mix was in flight. A relay can suppress its own copy, never authorize it,
+// consume another copy's sequence slot or change the signed frame format.
+const tag = id => id.slice(-12)
+const includesSpeaker = (frame,id) => Array.isArray(frame.omit) && frame.omit.includes(tag(id))
+
 export function broadcast({me,room,audio,send,people}) {
-  const self=me.id, seen=new Set(), ack=new Map(), last=new Map()
+  const self=me.id, ack=new Map(), streams=new Map(), retired=new Map()
   const ledger=createScore({room,self,sign:text=>sign(me,text),verify,branchOf:id=>people.get(id)?.branch})
   let mixer, live=false, stream, seq=0, listeners=[], leads=[], nextElection=0, played=0
+  let listening=false, closed=false, routeId=0, captureId=0, speakers=[]
   function forward(id,f) {
+    if (id===self || !listeners.includes(id) || includesSpeaker(f,id)) return
     if(send(id,f,true)) ledger.sent({source:f.source,seq:f.seq,to:id})
   }
   function elect() {
@@ -25,9 +33,11 @@ export function broadcast({me,room,audio,send,people}) {
     if (!live || !listeners.length) return
     if (nextElection<Date.now()) elect()
     const f={kind:'mix',source:stream,seq:seq++,at:Date.now(),leads,voice}
-    f.sig=await sign(me,frameText(room,f))
-    if (!live || f.source!==stream) return
+    if (speakers.length>1) f.omit=speakers.filter(id=>id!==self).map(tag)
+    const generation=captureId
     const audience=listeners.filter(id=>!f.leads.includes(id))
+    f.sig=await sign(me,frameText(room,f))
+    if (!live || generation!==captureId) return
     for (const id of f.leads) forward(id,f)
     if (!f.leads.length) {
       for (const id of audience) forward(id,f)
@@ -36,45 +46,83 @@ export function broadcast({me,room,audio,send,people}) {
     // A single volunteer gets a delayed duplicate from the origin as backup.
     // With two volunteers, use both, keeping origin fallback for missing reports.
     setTimeout(()=>{
-      if (!live || stream!==f.source) return
+      if (!live || generation!==captureId) return
       for (const id of audience) if (listeners.includes(id) &&
         (f.leads.length<2 || !(Date.now()-ack.get(id)<4500))) forward(id,f)
     },120)
   }
   function route(origin,stage) {
+    if (closed) return
     const prev=listeners
     listeners=[...people.keys()].filter(id=>!stage.includes(id)&&id!==self)
-    const capture=origin===self && listeners.length>0
-    if (mixer!==origin) {
-      seen.clear(); audio.reset(); played=0; ack.clear(); last.clear()
+    const capture=origin===self && stage.includes(self) && listeners.length>0
+    const receive=!!origin && origin!==self && !stage.includes(self)
+    if (mixer!==origin || receive!==listening) {
+      routeId++
+      audio.reset()
+      played=0
+      ack.clear()
       mixer=origin
+      listening=receive
     }
-    if (capture!==live) {
+    // A partial encoder block may contain the last words of a departing
+    // speaker. Discard it before that person can receive their own mix.
+    const departed=speakers.some(id=>!stage.includes(id))
+    speakers=[...stage]
+    if (capture!==live || (capture && departed)) {
+      const generation=++captureId
+      if (live) audio.capture(null)
+      if (capture!==live) {
+        stream=capture ? self+'.'+bytes() : null
+        seq=0
+      }
       live=capture
-      stream=live ? self+'.'+bytes() : null
-      seq=0
-      audio.capture(live ? emit : null)
+      if (live) audio.capture(voice=>generation===captureId && emit(voice))
     }
     if (live && (prev.join()!==listeners.join() || leads.some(id=>!people.get(id)?.relay) ||
         (leads.length<2 && listeners.some(id=>people.get(id)?.relay && !leads.includes(id))))) elect()
   }
+  // Each mixer owns one current stream. Keep its replay window across
+  // handoffs, including A -> B -> A, and retire superseded stream IDs.
+  function firstCopy(origin,f,now) {
+    let state=streams.get(origin)
+    if (state?.source!==f.source) {
+      if (retired.has(f.source)) return false
+      // Compare timestamps only within one origin. After a long outage a
+      // restarted mixer may have corrected its wall clock backwards.
+      if (state && f.at<state.at && now-state.received<2000) return false
+      if (state) retired.set(state.source,now)
+      for (const [id,time] of retired) if (now-time>60000) retired.delete(id)
+      for (const [id,item] of streams) if (now-item.received>60000) streams.delete(id)
+      state={source:f.source,high:-1,seen:new Set(),at:f.at}
+      streams.set(origin,state)
+    }
+    if (state.seen.has(f.seq) || f.seq<state.high-8) return false
+    state.high=Math.max(state.high,f.seq)
+    state.at=Math.max(state.at,f.at)
+    state.received=now
+    state.seen.add(f.seq)
+    for (const seq of state.seen) if (seq<state.high-8) state.seen.delete(seq)
+    return true
+  }
   async function hear(id,f,stage) {
-    const origin=mixer
-    if (!origin || stage.includes(self) || f?.kind!=='mix' || typeof f.source!=='string' ||
+    const origin=mixer, route=routeId, peer=people.get(id), audience=listeners
+    if (!listening || !peer || id===self || stage.includes(self) || f?.kind!=='mix' || typeof f.source!=='string' ||
       !f.source.startsWith(origin+'.') || f.source.length!==124 || !Number.isSafeInteger(f.seq) ||
       f.seq<0 || !Number.isSafeInteger(f.at) || Math.abs(Date.now()-f.at)>30000 ||
       typeof f.voice!=='string' || f.voice.length!==2136 || !Array.isArray(f.leads) || f.leads.length>2 ||
       !f.leads.every(x=>typeof x==='string' && x.length===87) ||
-      (id!==origin && !f.leads.includes(id))) return
-    const key=f.source+'/'+f.seq
-    if (seen.has(key) || !await verify(origin,frameText(room,f),f.sig) || mixer!==origin || seen.has(key)) return
-    const high=last.get(f.source)??-1
-    if (f.seq<high-8 || last.size>=16 && !last.has(f.source)) return
-    last.set(f.source,Math.max(high,f.seq))
-    seen.add(key)
-    if (seen.size>512) seen.delete(seen.values().next().value)
+      (id!==origin && !f.leads.includes(id)) || includesSpeaker(f,self)) return
+    const known=streams.get(origin)
+    if (retired.has(f.source) || (known?.source===f.source &&
+        (known.seen.has(f.seq) || f.seq<known.high-8))) return
+    if (!await verify(origin,frameText(room,f),f.sig)) return
+    // Verification yields. The listener may have taken the stage, or a
+    // better copy may already have arrived over a different connection.
+    const now=Date.now()
+    if (route!==routeId || people.get(id)!==peer || Math.abs(now-f.at)>30000 || !firstCopy(origin,f,now)) return
     if (people.get(self).relay && f.leads.includes(self) && id===origin)
-      for (const to of listeners) if (!f.leads.includes(to)) forward(to,f)
+      for (const to of audience) if (!f.leads.includes(to)) forward(to,f)
     if (audio.packet(f.source,f.seq,f.voice,f.at)) {
       played=Date.now()
       ledger.heard({source:f.source,seq:f.seq,via:id,deadline:played+300})
@@ -90,5 +138,13 @@ export function broadcast({me,room,audio,send,people}) {
     for (const r of await ledger.flush()) send(r.via,r)
   },2100)
   return {route,hear,receipt,value:ledger.value,recent:()=>Date.now()-played<2000,
-    close(){clearInterval(tick);live=false;audio.capture(null)}}
+    close(){
+      clearInterval(tick)
+      closed=true
+      listening=live=false
+      routeId++
+      captureId++
+      audio.capture(null)
+      audio.reset()
+    }}
 }

@@ -2,7 +2,7 @@
 <html lang="{{lang}}">
 <head>
 {{metadata}}
-  <link rel="preload" href="/lounge.webp" as="image">
+  <link rel="preload" href="/lounge.webp" as="image" imagesrcset="/lounge-small.webp 640w, /lounge.webp 900w" imagesizes="(max-width: 700px) 95vw, 680px">
   <link rel="stylesheet" href="/project.css">
   <script type="module" src="/project.mjs"></script>
 </head>
@@ -11,10 +11,14 @@
     <div class="wide">
       <span class="logo">{{mark}}OpenClubSpace</span>
       <nav class="right actions">
-        <a class="resources" href="{{resourcesPath}}" data-zh="资料库">Resources</a>
+        <a class="resources" href="{{resourcesPath}}" aria-label="{{resourcesLabel}}">
+          <svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+          <span>{{resourcesLabel}}</span>
+        </a>
         <a class="source" href="https://github.com/xinbenlv/OpenClubSpace">GitHub
           <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
         </a>
+        {{theme}}
         <label class="language">
           <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
           <select id="language" aria-label="{{picker}}" disabled>
@@ -22,20 +26,26 @@
           </select>
           <svg class="i" aria-hidden="true" width="13" height="13"><use href="/art.svg#idown"/></svg>
         </label>
+        <noscript><a href="{{otherPath}}" hreflang="{{otherLang}}" lang="{{otherLang}}">{{otherLabel}}</a></noscript>
       </nav>
     </div>
   </header>
 
   <main>
     <section class="hero wide">
-      <h1><span data-zh="你的社区，">Voice rooms, </span><span data-zh="你的语音房。">your way.</span></h1>
-      <p class="intro-copy" data-zh="开源语音房，随你改造。浏览器直连，无需中心音频服务器。">Open-source voice chat you can customize. No central audio server.</p>
-      <div class="hero-links">
-        <a id="start-app" href="https://openclubspace.app/" class="primary btn"><span data-zh="启动应用">Start app</span><svg class="i" aria-hidden="true" width="22" height="22"><use href="/art.svg#iarrow"/></svg></a>
-        <a class="btn outline" href="https://github.com/xinbenlv/OpenClubSpace"><span data-zh="查看源码">View source</span></a>
-        <a class="license" href="https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE">MIT OR Apache-2.0</a>
+      <div class="pitch">
+        <a class="license" href="https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE">
+          <svg class="i" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 3l-4 18"/></svg>
+          MIT OR Apache-2.0
+        </a>
+        <h1><span data-zh="你的社区，">Voice rooms, </span><span data-zh="你的语音房。">your way.</span></h1>
+        <p class="intro-copy" data-zh="开源语音房，随你改造。浏览器直连，无需中心音频服务器。">Open-source voice chat you can customize. No central audio server.</p>
+        <div class="hero-links">
+          <a id="start-app" href="https://openclubspace.app/" class="primary btn"><span data-zh="启动应用">Start app</span><svg class="i" aria-hidden="true" width="22" height="22"><use href="/art.svg#iarrow"/></svg></a>
+          <a class="btn outline" href="https://github.com/xinbenlv/OpenClubSpace"><span data-zh="查看源码">View source</span></a>
+        </div>
       </div>
-      <img class="scene" width="384" height="192" src="/lounge.webp" alt="">
+      <img class="scene" width="1080" height="540" src="/lounge.webp" srcset="/lounge-small.webp 640w, /lounge.webp 900w" sizes="(max-width: 700px) 95vw, 680px" alt="" fetchpriority="high">
     </section>
     <section class="build wide">
       <div>

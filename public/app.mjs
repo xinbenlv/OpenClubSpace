@@ -1,8 +1,10 @@
 import { lobby, lobbyState } from './lobby.mjs'
 import { diagnostics } from './diagnostics.mjs'
 import { t } from './i18n.mjs'
-import { setup, welcome, render, toast } from './ui.mjs'
-import { createIdentity, createControl } from './control.mjs'
+import { setup, welcome, render, toast, reaction } from './ui.mjs'
+import { createReactions, profileFields } from './social.mjs'
+import { browserIdentity, identityCode } from './identity.mjs'
+import { createControl } from './control.mjs'
 import { issue, validate, extend, branch } from './ticket.mjs'
 import { createAudio } from './audio.mjs'
 import { mesh } from './mesh.mjs'
@@ -30,78 +32,102 @@ function read(key,otherwise) {
   try {return JSON.parse(localStorage.getItem('earshot.'+key))??otherwise} catch {return otherwise}
 }
 function save(key,obj) {
-  try {localStorage.setItem('earshot.'+key,JSON.stringify(obj))} catch {}
+  try {localStorage.setItem('earshot.'+key,JSON.stringify(obj));return true} catch {return false}
 }
-async function identity() {
-  // A non-exportable WebCrypto key survives reloads in the same browser profile.
-  const fresh=await createIdentity()
-  try {
-    return await new Promise((resolve,reject)=>{
-      const request=indexedDB.open('earshot',1)
-      request.onerror=request.onblocked=reject
-      request.onupgradeneeded=()=>request.result.createObjectStore('identity')
-      request.onsuccess=()=>{
-        const db=request.result
-        const tx=db.transaction('identity','readwrite')
-        const store=tx.objectStore('identity')
-        const get=store.get('me')
-        get.onsuccess=()=>{ if(!get.result) store.put(fresh,'me') }
-        tx.oncomplete=()=>{db.close();resolve(get.result||fresh)}
-        tx.onabort=tx.onerror=()=>{db.close();reject()}
-      }
-    })
-  } catch {
-    toast('noStorage')
-    return fresh
-  }
+let current, invite, pending
+const preferences=[profileFields(read('profile',null)),profileFields(read('lobbyProfile',null))]
+function remember(profile,publicRoom) {
+  preferences[Number(publicRoom)]=profile
+  save(publicRoom?'lobbyProfile':'profile',profile)
 }
-
-let current, invite
-const preferences=read('profile',{})
 async function entry(error) {
-  invite=null
-  try { invite=await readLink() } catch(e) {error=e.message}
-  welcome({...preferences,invite:!!invite,publicRoom:invite===lobby,title:invite?.title,error})
+  const request=pending={}
+  let link=null
+  try { link=await readLink() } catch(e) {error=e.message}
+  if (request!==pending) return
+  pending=null
+  invite=link
+  const saved=link===lobby ? preferences[1] : link ? preferences[0] : preferences[1] || preferences[0]
+  welcome({...saved,invite:!!invite,publicRoom:invite===lobby,title:invite?.title,error})
 }
-function quit(error,clear=true) {
+function leave() {
   const previous=current
   current=null
+  pending?.release?.()
+  pending?.audio?.close()
+  pending=null
   previous?.dispose()
+}
+function quit(error,clear=true) {
+  leave()
   if (clear) history.replaceState(null,'','/')
   entry(error)
 }
 async function enter({name,title,avatar,publicRoom}) {
-  let audio
+  if (current || pending) return
+  const profile=profileFields({name,avatar})
+  if (!profile) return entry('required')
+  const request=pending={hash:location.hash}
   try {
     if(!window.isSecureContext || !window.RTCPeerConnection || !crypto.subtle)
       throw Error('unsupported')
-    audio=createAudio()
+    request.audio=createAudio()
     // Keep the public identity separate from signed invitations and follows.
-    const me=publicRoom ? await createIdentity() : await identity()
-    const ticket=publicRoom ? lobby : invite||await issue(me,title)
-    if(!publicRoom) {
-      Object.assign(preferences,{name,avatar})
-      save('profile',preferences)
+    publicRoom=publicRoom || invite===lobby
+    // Prevent two tabs playing the same room, even if persistence is unavailable.
+    if (publicRoom && navigator.locks) {
+      const acquired=await new Promise(resolve=>{
+        navigator.locks.request('earshot.lobby',{ifAvailable:true},lock=>{
+          if (!lock || pending!==request) return resolve(false)
+          return new Promise(release=>{request.release=release;resolve(true)})
+        }).catch(()=>resolve(true)) // Storage-restricted browsers can still participate.
+      })
+      if (request!==pending) return
+      if (!acquired) throw Error('alreadyOpen')
     }
+    const me=await browserIdentity(publicRoom)
+    if (request!==pending) return
+    if (me.temporary) toast('noStorage')
+    const ticket=publicRoom ? lobby : invite||await issue(me,title)
+    if (request!==pending) return
+    const roles=publicRoom ? null : createControl({me,room:ticket.room,owner:ticket.owner})
+    if (roles) await roles.merge(read('roles.'+ticket.room,[]))
+    // A changed link or a discarded page cancels all work before opening a socket.
+    if (request!==pending || request.hash!==location.hash) return
+    remember(profile,publicRoom)
     history.replaceState(null,'',url(ticket))
-    current=await join(me,ticket,audio,name,avatar)
+    current=join(me,ticket,request.audio,profile,roles,request.release)
+    pending=null
   } catch(e) {
-    audio?.close()
-    entry(['unsupported','invalidTitle'].includes(e.message)?e.message:'joinFailed')
+    if (request!==pending) return
+    request.release?.()
+    request.audio?.close()
+    entry(['unsupported','invalidTitle','alreadyOpen'].includes(e.message)?e.message:'joinFailed')
   }
 }
-async function join(me,ticket,audio,name,avatar) {
+function join(me,ticket,audio,{name,avatar},roles,release) {
   const {owner,room,title}=ticket, self=me.id
   const publicRoom=ticket===lobby
-  const roles=publicRoom ? null : createControl({me,room,owner})
   const ignored=new Set()
   const cache='roles.'+room
-  if(roles) await roles.merge(read(cache,[]))
-  const following=new Set(publicRoom?[]:read('following',[]))
+  const followKey=publicRoom?'lobbyFollowing':'following'
+  const saved=read(followKey,[])
+  const following=new Set(Array.isArray(saved) ? saved.filter(id=>typeof id==='string' && id.length===87) : [])
   const mine={name,avatar,raised:false,muted:true,relay:false,branch:publicRoom?self:branch(ticket)}
   const people=new Map([[self,mine]])
+  function identify(id) {
+    const participant=people.get(id)
+    identityCode(id).then(code=>{
+      if (closed || people.get(id)!==participant) return
+      participant.code=code
+      paint()
+    }).catch(()=>{})
+  }
+  identify(self)
+  const acceptReaction=createReactions(people,ignored)
   const tracks=new Map()
-  let roster=[], online=false, closed=false, mic=null, requesting=false, shareUrl, syncedAt=Date.now()
+  let roster=[], online=false, closed=false, mic=null, shareUrl, syncedAt=Date.now()
+  let micRequest=null, leaving=false
   const state=ids=>publicRoom ? lobbyState(ids) : roles.state(ids)
   let info=state(people.keys()), mixer, active=false, transport, mix, since=Date.now()
   function prepare() {
@@ -128,8 +154,8 @@ async function join(me,ticket,audio,name,avatar) {
   const all=data=>each(id=>send(id,data))
   function profile() {
     // Only reveal follows of room participants, and only while on stage.
-    const follows=active ? roster.filter(id=>following.has(id)) : []
-    return {kind:'profile',name,avatar,muted:!mic,raised:mine.raised,relay:mine.relay,follows}
+    const follows=active && !publicRoom ? roster.filter(id=>following.has(id)) : []
+    return {kind:'profile',name:mine.name,avatar:mine.avatar,muted:!mic,raised:mine.raised,relay:mine.relay,follows}
   }
   function update() { all(profile()) }
   function logTo(id) {
@@ -139,6 +165,7 @@ async function join(me,ticket,audio,name,avatar) {
   function ready(id,branch) {
     if (closed) return
     people.set(id,{name:null,avatar:8,muted:true,branch})
+    identify(id)
     if(roles) logTo(id)
     route()
     update()
@@ -157,11 +184,16 @@ async function join(me,ticket,audio,name,avatar) {
     if (!p || !m || closed) return
     if (voice) return mix.hear(id,m,info.stage)
     if (['probe','echo','edge','heard','readings'].includes(m.kind)) return debug.receive(id,m)
-    if (m.kind==='profile' && typeof m.name==='string' && m.name.length<=16 &&
-        Number.isInteger(m.avatar) && m.avatar>=0 && m.avatar<28) {
-      const follows=Array.isArray(m.follows) ? m.follows.slice(0,16).filter(x=>typeof x==='string'&&x.length===87) : []
-      Object.assign(p,{name:m.name.replace(/[\p{Cc}\p{Cf}]/gu,'').trim(),avatar:m.avatar,
-        muted:m.muted!==false,raised:m.raised===true,relay:m.relay===true,follows})
+    if (m.kind==='reaction') {
+      const event=acceptReaction(id,m,info.stage)
+      if (event) reaction(event)
+      return
+    }
+    if (m.kind==='profile') {
+      const fields=profileFields(m)
+      if (!fields) return
+      const follows=!publicRoom && Array.isArray(m.follows) ? m.follows.slice(0,16).filter(x=>typeof x==='string'&&x.length===87) : []
+      Object.assign(p,fields,{muted:m.muted!==false,raised:m.raised===true,relay:m.relay===true,follows})
       route()
     } else if (roles && m.kind==='roles' && Array.isArray(m.events) && m.events.length<=16) {
       if (await roles.merge(m.events) && !closed) {
@@ -173,21 +205,26 @@ async function join(me,ticket,audio,name,avatar) {
     else if (roles && m.kind==='check' && m.size<roles.snapshot().length) logTo(id)
   }
   function mute() {
+    micRequest=null
     mic?.stop()
     mic=null
     mine.muted=true
     audio.input(self,null)
   }
   async function microphone() {
-    if (requesting || !active) return
+    if (micRequest || !active) return
     if (mic) {mute();route();update();return}
-    requesting=true
+    // Each request owns a unique generation, even after leaving and rejoining the stage.
+    const request=micRequest={}
     try {
       audio.resume()
       const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,
         autoGainControl:true,noiseSuppression:true},video:false})
+      if (request!==micRequest || closed || !active) {
+        for (const track of stream.getTracks()) track.stop()
+        return
+      }
       const track=stream.getAudioTracks()[0]
-      if (closed || !active) return track.stop()
       mic=track
       mine.muted=false
       audio.input(self,mic,true)
@@ -195,13 +232,16 @@ async function join(me,ticket,audio,name,avatar) {
       route()
       update()
     } catch {
+      if (request!==micRequest) return
       mute()
       toast('micUnavailable')
-    } finally {requesting=false}
+    } finally {
+      if (request===micRequest) micRequest=null
+    }
   }
   function route() {
     if (closed) return
-    const wasActive=active
+    const wasActive=active, wasCohost=info.cohosts.includes(self)
     info=state(people.keys())
     const stage=info.stage.filter(id=>people.has(id))
     // A listener behind restrictive NAT may only be able to reach a volunteer.
@@ -209,10 +249,10 @@ async function join(me,ticket,audio,name,avatar) {
     const visible=state([...roster,self])
     const indirect=visible.host || visible.stage.find(id=>roster.includes(id))
     const source=publicRoom ? null : stage.includes(self) ? info.host || stage[0] : indirect || info.host || stage[0] || null
-    if (source!==mixer || !wasActive && info.stage.includes(self)) {audio.reset();since=Date.now()}
+    if (source!==mixer || !wasActive && info.stage.includes(self)) since=Date.now()
     mixer=source
     active=stage.includes(self)
-    if (!active && mic) mute()
+    if ((wasActive && !active) || (micRequest && wasCohost!==info.cohosts.includes(self))) mute()
     if (active) {mine.raised=false;mine.relay=false}
     each(id=>{
       const direct=active && stage.includes(id)
@@ -242,7 +282,7 @@ async function join(me,ticket,audio,name,avatar) {
       const p=people.get(id), role=['owner','cohost','speaker','listener'][group(id)]
       return {...p,id,role,ignored:ignored.has(id),name:p.name===null?t('connecting'):p.name||t('listener'),raised:role==='listener'&&p.raised,following:following.has(id),
         invited:invites.includes(id),speaking:role!=='listener'&&(audio.speaking(id)||p.activeUntil>Date.now()),
-        connected:true,score:mix.value(id)}
+        level:audio.level(id),connected:true,score:mix.value(id)}
     })
     const missing=roster.length-(people.size-1)
     const relayed=!!mixer && !people.has(mixer) && mix.recent()
@@ -255,9 +295,23 @@ async function join(me,ticket,audio,name,avatar) {
       seats:info.stage.length,debug:debug.snapshot()})
   }
   async function dispatch(action,id) {
-    if (closed) return
-    if(publicRoom && !['debug','exit','mic','share','resume','ignore'].includes(action)) return
+    if (closed || leaving) return
+    if(publicRoom && !['debug','exit','mic','share','resume','ignore','edit-profile','react','follow'].includes(action)) return
     switch(action) {
+      case 'edit-profile': {
+        const fields=profileFields(id)
+        if (!fields) return toast('required')
+        Object.assign(mine,fields)
+        remember(fields,publicRoom)
+        update()
+        return paint()
+      }
+      case 'react': {
+        const event=acceptReaction(self,id,info.stage)
+        if (!event) return
+        all({kind:'reaction',target:event.target,emoji:event.emoji})
+        return reaction(event)
+      }
       case 'ignore':
         if(!publicRoom || id===self || !people.has(id)) return
         if(ignored.has(id)) ignored.delete(id)
@@ -270,23 +324,34 @@ async function join(me,ticket,audio,name,avatar) {
         debug.sync(people,info.stage,mixer)
         return paint()
       case 'exit':
+        leaving=true
+        micRequest=null
         if(roles && active && self!==owner && !info.cohosts.includes(self)) {
-          try {all({kind:'roles',events:[await roles.act('leave')]});save(cache,roles.snapshot())} catch {}
+          try {
+            const event=await roles.act('leave')
+            if (closed) return
+            all({kind:'roles',events:[event]})
+            save(cache,roles.snapshot())
+          } catch {}
         }
-        return quit()
+        if (!closed) quit()
+        return
       case 'mic': return microphone()
       case 'share': return share()
       case 'resume': audio.resume();toast('resuming');return
       case 'raise': mine.raised=!mine.raised; break
       case 'relay': mine.relay=!mine.relay; break
       case 'follow':
+        if (id===self || !people.has(id)) return
         if (following.has(id)) following.delete(id)
         else following.add(id)
-        save('following',[...following])
+        if(!save(followKey,[...following])) toast('unsavedFollow')
+        if(publicRoom) return paint()
         break
       default: {
         if(action==='accept' && !info.host) return toast('hostOffline')
         const e=await roles.act(action,id)
+        if (closed || leaving) return
         save(cache,roles.snapshot())
         all({kind:'roles',events:[e]})
         if (['accept','decline'].includes(action)) mine.raised=false
@@ -319,6 +384,7 @@ async function join(me,ticket,audio,name,avatar) {
     mix.close()
     transport.close()
     audio.close()
+    release?.()
   }
   return {dispatch,dispose}
 }
@@ -327,7 +393,7 @@ setup((action,payload)=>{
   const work=action==='enter'?enter(payload):current?.dispatch(action,payload)
   work?.catch(()=>toast('changed'))
 })
-window.addEventListener('pagehide',()=>{current?.dispose();current=null})
+window.addEventListener('pagehide',leave)
 window.addEventListener('pageshow',e=>{if (e.persisted) entry()})
 window.addEventListener('hashchange',()=>quit('',false))
 await entry()

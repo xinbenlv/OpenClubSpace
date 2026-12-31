@@ -5,11 +5,15 @@
   <link rel="stylesheet" href="/story.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="{{homePath}}"><img src="/icon.svg" width="42" height="42" alt="">OpenClubSpace</a>
-    <nav>
-      <a href="{{resourcesPath}}">{{resourcesLabel}}</a>
+  <header class="wide">
+    <a class="logo" href="{{homePath}}">{{mark}}OpenClubSpace</a>
+    <nav class="right">
+      <a class="resources" href="{{resourcesPath}}" aria-label="{{resourcesLabel}}">
+        <svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+        <span>{{resourcesLabel}}</span>
+      </a>
       <a class="start" href="https://openclubspace.app/">{{start}} ↗</a>
+      {{theme}}
       <a class="locale" href="{{otherPath}}" lang="{{otherLang}}" hreflang="{{otherLang}}">{{otherLabel}}</a>
     </nav>
   </header>
@@ -22,8 +26,9 @@
       <ol>{{references}}</ol>
     </aside>
   </main>
-  <footer>
+  <footer class="wide">
     <a href="{{homePath}}">← {{back}}</a>
+    <a href="{{resourcesPath}}">{{resourcesLabel}}</a>
     <a href="https://openclubspace.app/">{{start}} ↗</a>
   </footer>
 </body>

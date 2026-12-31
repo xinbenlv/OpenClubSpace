@@ -1,3 +1,5 @@
+import { emojis, profileFields } from './social.mjs'
+import { ninjas } from './ninja.mjs'
 import { duration } from './diagnostics.mjs'
 import { language, setLanguage, t, connectionsLabel, speakingLabel } from './i18n.mjs'
 // OpenClubSpace presentation. Room authority and WebRTC state live in app.mjs.
@@ -16,6 +18,7 @@ function face(n) {
 const button = (action, text, css='btn outline', id='', label='', disabled=false) =>
   `<button type="button" data-action="${action}" class="${css}" data-id="${escape(id)}"${label ? ` aria-label="${escape(label)}"` : ''}${disabled ? ' disabled' : ''}>${text}</button>`
 
+let editingAvatar
 let dispatch, state, avatar, isInvite, isLobby, expanded=false, view, selected, timer, limit, filters, entryError, notice
 const person = id => state.people.find(p => p.id === id)
 const markup = new WeakMap()
@@ -48,6 +51,7 @@ function close() {
   el('panel-toast').hidden = true
 }
 function show(action,id) {
+  if (action==='edit') editingAvatar=person(state.me).avatar
   view = action
   selected = id
   limit = 40
@@ -59,14 +63,20 @@ function show(action,id) {
   if (view && !panel.open) panel.showModal()
   panel.scrollTop = 0
   if (action === 'search') el('query').focus()
+  if (action === 'edit') el('edit-name').focus()
 }
 function changeAvatar(id) {
   avatar = validAvatar(id) ? id : (avatar + 1 + Math.floor(Math.random()*27)) % 28
+  // Only load the selected row until someone opens the full picker or joins.
+  el('avatar').style.setProperty('--preview','url(/avatars-'+Math.floor(avatar/7)+'.webp)')
   put('avatar',face(avatar))
 }
 export function welcome({invite,publicRoom,title,name,avatar:picture,error}) {
   close()
   state = null
+  ninjas([])
+  el('reactions').replaceChildren()
+  write('reaction-notice','')
   isInvite = Boolean(invite)
   isLobby = publicRoom
   el('lobby-entry').hidden=isInvite
@@ -81,7 +91,7 @@ export function welcome({invite,publicRoom,title,name,avatar:picture,error}) {
   el('topic-field').hidden = topic.disabled = isInvite
   topic.required = !isInvite
   topic.value = title || ''
-  el('name').value = isLobby?'':name || ''
+  el('name').value = name || ''
   changeAvatar(validAvatar(picture) ? picture : Math.floor(Math.random()*28))
   el('submit').disabled = false
   entryError = error
@@ -123,35 +133,39 @@ function localize() {
   if (notice && !el('toast').hidden) write('toast',t(notice))
 }
 
-function tile(p) {
+function tile(p,tone=0) {
   const speaker = p.role !== 'listener'
   const live = speaker && p.speaking && !p.muted && !p.ignored
   const badge = p.ignored?'mute':live ? 'audio' : speaker ? (p.muted ? 'mute':'mic') : p.raised ? 'hand':''
   const status = p.ignored?t('ignored'):live ? t('speaking') : speaker && p.muted ? t('muted') : p.raised ? t('raised') : ''
   const mine = p.id === state.me
+  const following = p.following ? '<span class="follow-mark" title="'+t('following')+'">'+icon('check',13)+'</span>' : ''
   const reading = state.debug?.rows.get(p.id)
   const showDelay = speaker && !p.muted && reading?.active
   const delay = showDelay ? duration(reading.delay) : ''
   const description = delay ? t(reading.playout?'playout':'onset')+' '+delay : ''
-  const html = `<span class="portrait ${live?'live':''}">${face(p.avatar)}
+  const html = `<span class="portrait ${live?'live':''}" data-tone="${tone}">${face(p.avatar)}
     ${delay ? `<span class="voice-delay" data-latency="${reading.delay}" title="${description}">${delay}</span>` : ''}
-    ${badge ? `<span class="badge ${live||p.raised?'on':''}">${icon(badge,16)}</span>` : ''}</span>
-    <b><bdi>${escape(p.name)}</bdi>${mine ? '<em>'+t('self')+'</em>':''}</b>
+    ${badge ? `<span class="badge ${live||p.raised?'on':''}">${live?wave:icon(badge,16)}</span>` : ''}</span>
+    <b><bdi>${escape(p.name)}</bdi>${following}${mine ? '<em>'+t('self')+'</em>':''}</b>
     ${speaker ? `<small class="${p.role==='owner'?'owner':''}">${p.role==='owner'?icon('crown',14):''}${p.ignored?t('ignored'):t(p.role)}</small>` : ''}`
-  return button('profile',html,'tile',p.id,[p.name,mine?t('self'):'',t(p.role),status,description].filter(Boolean).join(' · '))
+  return button('profile',html,'tile',p.id,[p.name,mine?t('self'):'',p.following?t('following'):'',t(p.role),status,description].filter(Boolean).join(' · '))
 }
 
 function profile(p) {
   const {me, owner, canManage} = state
   const own = me === owner
   let html = face(p.avatar)+`<h3><bdi>${escape(p.name)}</bdi></h3><p>${t(p.role)}${p.raised?' · '+t('raised'):''}${p.id===state.mixer?' · '+t('mixing'):''}</p>`
+  if (p.code) html+='<p class="identity">'+t('browserId')+' <code class="identity-code" dir="ltr">'+escape(p.code)+'</code></p>'
   if (p.id === me) {
+    html += button('edit',icon('edit')+t('editProfile'),'btn primary')
     if (p.role === 'listener') html += relayControl()
     if (p.role === 'cohost') html += button('leave',t('stepDown'))
-    return html + button('network',icon('audio')+t('network'))
+    return html + button('network',icon('audio')+t('network'))+'<p class="hint">'+t('identityInfo')+'</p>'
   }
-  if(state.publicRoom) return html+button('ignore',t(p.ignored?'hearAgain':'ignore'),'btn outline',p.id)
+  if (p.role!=='listener' && !p.ignored) html+=reactionPicker(t('reactTo'))
   html += button('follow',p.following ? icon('check')+t('following') : icon('plus')+t('follow'),'btn '+(p.following?'soft':'primary'),p.id)
+  if(state.publicRoom) return html+button('ignore',t(p.ignored?'hearAgain':'ignore'),'btn outline',p.id)+'<p class="hint">'+t('localFollow')+'</p>'
   if (canManage && p.role==='listener') {
     html += invite(p)
   }
@@ -161,6 +175,63 @@ function profile(p) {
   return html
 }
 
+const wave='<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>'
+function reactionPicker(label) {
+  return '<p>'+label+'</p><div class="emojis">'+emojis.map(symbol=>
+    button('emoji',symbol,'emoji',symbol,t('reactions')+' '+symbol)).join('')+'</div>'
+}
+function editForm() {
+  const p=person(state.me)
+  return `<form id="edit-profile">
+    <label for="edit-name">${t('nickname')}</label>
+    <input id="edit-name" name="nickname" required maxlength="16" autocomplete="nickname" value="${escape(p.name)}">
+    <fieldset><legend>${t('chooseAvatar')}</legend><div class="picker">${Array.from({length:28},(_,i)=>
+      button('choose',face(i),i===p.avatar?'picked':'',i,t('avatar')+' '+(i+1))).join('')}</div></fieldset>
+    <button type="submit" class="btn primary">${t('saveProfile')}</button>
+  </form>`
+}
+
+// Use a separate layer so a speaking/latency update cannot cut off a reaction.
+export function reaction({from,target,emoji}) {
+  if(!state || !person(from) || !person(target)) return
+  const find=id=>Array.from(document.querySelectorAll('#room .grid .tile'))
+    .find(tile=>tile.dataset.id===id)?.querySelector('.face')?.getBoundingClientRect()
+  const origin=find(from), dest=find(target)
+  if(!dest)return
+  const layer=el('reactions'), footer=document.querySelector('#room footer').getBoundingClientRect()
+  const node=document.createElement('span')
+  const directed=from!==target
+  node.className='reaction'
+  node.dataset.target=target
+  node.dataset.from=from
+  const label=person(from).name+(directed?' '+t('sentTo')+' '+person(target).name:'')+' '+emoji
+  write('reaction-notice',label)
+  node.textContent=emoji
+  const hidden=dest.top<0 || dest.bottom>footer.top
+  if(directed || hidden){
+    const by=document.createElement('bdi')
+    by.textContent=person(from).name+(hidden&&directed?' → '+person(target).name:'')
+    node.append(by)
+  }
+  if(layer.childElementCount>=24)layer.firstElementChild.remove()
+  layer.append(node)
+  const x=Math.max(48,Math.min(innerWidth-48,dest.right-6))
+  const y=hidden?footer.top-64:Math.max(55,dest.top+8)
+  node.style.left=x+'px'
+  node.style.top=y+'px'
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches && node.animate) {
+    const dx=directed&&origin?origin.left+origin.width/2-x:0
+    const dy=directed&&origin?origin.top+origin.height/2-y:28
+    node.animate([
+      {transform:'translate('+dx+'px,'+dy+'px) scale(.45)',opacity:0},
+      {transform:'translate('+dx*.42+'px,'+(dy*.45-38)+'px) scale(1.2)',opacity:1,offset:.19},
+      {transform:'scale(1)',opacity:1,offset:.33},
+      {transform:'translateY(-6px)',opacity:1,offset:.75},
+      {transform:'translateY(-36px) scale(.85)',opacity:0}
+    ],{duration:1800,easing:'ease-out',fill:'both'})
+  }
+  setTimeout(()=>node.remove(),1800)
+}
 function invite(p) {
   const full = state.seats >= 10
   return button('invite',p.invited ? t('sent') : full ? t('fullStage'):t('invite'),'btn outline',p.id,'',full || p.invited)
@@ -173,6 +244,14 @@ function updatePanel() {
   if (!view) return
   let title, html
   switch(view) {
+    case 'edit':
+      title=t('editProfile')
+      html=editForm()
+      break
+    case 'reactions':
+      title=t('reactions')
+      html=reactionPicker(t('reactHere'))
+      break
     case 'avatars':
       title = t('chooseAvatar')
       html = '<div class="picker">'+Array.from({length:28},(_,i) =>
@@ -206,12 +285,17 @@ function updatePanel() {
       const q = el('query').value.trim().toLocaleLowerCase()
       const rows = filters.listeners.filter(p => p.name.toLocaleLowerCase().includes(q))
       write('panel-title',t('listeners')+' · '+rows.length)
-      put('results', rows.length ? '<div class="directory">'+rows.slice(0,limit).map(tile).join('')+'</div>'+(rows.length>limit ? button('more',t('more'),'all') : '') : '<p>' + t('noResults') + '</p>')
+      put('results', rows.length ? '<div class="directory">'+rows.slice(0,limit).map(p=>tile(p)).join('')+'</div>'+(rows.length>limit ? button('more',t('more'),'all') : '') : '<p>' + t('noResults') + '</p>')
       return
     }
   }
   write('panel-title',title)
   put('panel-body',html)
+  if(view==='edit') for(const item of panel.querySelectorAll('[data-action=choose]')){
+    const picked=Number(item.dataset.id)===editingAvatar
+    item.setAttribute('aria-pressed',String(picked))
+    item.classList.toggle('picked',picked)
+  }
 }
 const millis = duration
 function drawDebug() {
@@ -294,18 +378,28 @@ export function render(next) {
   put('top',button('share',icon('share',18)+'<span>'+t('share')+'</span>','share','',t('share'))+
     (myself ? button('profile',face(myself.avatar),'myself',me,t('myProfile')) : ''))
   write('status',t(status))
+  put('room-kind',icon(state.publicRoom?'people':'lock',16)+t(state.publicRoom?'publicType':'roomType'))
   el('status').parentElement.classList.toggle('offline',!online)
   write('connection',connectionsLabel(connections))
   write('room-title',roomTitle)
   el('invitation').hidden = !(invited && listener)
   write('seats',stage.length+' / 10')
-  const talking = stage.filter(p=>p.speaking && !p.muted && !p.ignored).map(p=>p.name)
-  put('speaking',talking.length ? icon('audio',17)+'<span>'+escape(speakingLabel(talking))+'</span>' : '')
-  put('stage',stage.map(tile).join(''))
+  const talking=stage.filter(p=>p.speaking && !p.muted && !p.ignored)
+  const tone=p=>stage.indexOf(p)%4
+  const names=talking.map(p=>p.name)
+  const summary=talking.length>2 ? talking.length+t('speechCount') : talking.map(p=>
+    '<span class="who" data-tone="'+tone(p)+'">'+wave+'<bdi>'+escape(p.name)+'</bdi></span>').join('')+
+    (language==='zh'?t('speaking'):talking.length===1?'is speaking':'are speaking')
+  put('speaking',talking.length?summary:'')
+  el('speaking').setAttribute('aria-label',talking.length?speakingLabel(names):'')
+  put('stage',stage.map(p=>tile(p,tone(p))).join(''))
+  const tiles=el('stage').children
+  ninjas(talking.map(p=>({id:p.id,tone:tone(p),level:p.level||.32,
+    el:tiles[stage.indexOf(p)].querySelector('.face')})))
   write('count',listeners.length.toLocaleString())
   el('find').hidden = listeners.length === 0
   el('empty').hidden = listeners.length !== 0
-  put('listeners',listeners.slice(0,16).map(tile).join(''))
+  put('listeners',listeners.slice(0,16).map(p=>tile(p)).join(''))
   el('all').hidden = listeners.length <= 16
   put('audio-status',button('network',icon(listener?'headphones':muted?'mute':'mic')+
     (listener ? (state.relay?t('relaying'):t('settings')) : muted?t('micOff'):t('micOn')),'audio-control','',t('network')))
@@ -347,7 +441,18 @@ export function setup(send) {
     const r = panel.getBoundingClientRect()
     if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) close()
   })
+  panel.addEventListener('submit',e=>{
+    if(e.target.id!=='edit-profile') return
+    e.preventDefault()
+    const input=el('edit-name')
+    const profile=profileFields({name:input.value,avatar:editingAvatar})
+    if(!profile){input.setCustomValidity(t('required'));input.reportValidity();return}
+    close()
+    dispatch('edit-profile',profile)
+    toast('profileSaved')
+  })
   document.addEventListener('input',e => {
+    if (e.target.id==='edit-name') e.target.setCustomValidity('')
     if (e.target.id==='query') { limit=40; updatePanel() }
     if (e.target.form === el('entry')) e.target.setCustomValidity('')
   })
@@ -384,6 +489,15 @@ export function setup(send) {
         return
       case 'close': close(); return
       case 'shuffle': changeAvatar(); return
+      case 'edit': show(action,state.me);return
+      case 'choose': editingAvatar=Number(id);updatePanel();return
+      case 'reactions': show(action,state.me);return
+      case 'emoji': {
+        const target=selected
+        close()
+        dispatch('react',{emoji:id,target})
+        return
+      }
       case 'pick': changeAvatar(Number(id)); close(); return
       case 'more': limit+=40; updatePanel(); return
       case 'avatars': case 'help': case 'profile': case 'network': case 'hands': case 'search':

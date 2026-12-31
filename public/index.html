@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#200d25">
+  <meta name="theme-color" content="#131721">
   <meta name="robots" content="max-image-preview:large">
   <meta property="og:locale" content="en_US">
   <meta name="referrer" content="no-referrer">
@@ -20,18 +20,17 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="Friends at a record café. One link. Let’s talk. No download or signup.">
+  <meta property="og:image:alt" content="Two little ninjas chatting on a rooftop. One link. Let’s talk. No download or signup.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="OpenClubSpace · Join a voice room">
   <meta name="twitter:description" content="Join friends in a voice room from your browser.">
   <meta name="twitter:image" content="https://openclubspace.app/og-app.png">
-  <meta name="twitter:image:alt" content="Friends at a record café. One link. Let’s talk. No download or signup.">
+  <meta name="twitter:image:alt" content="Two little ninjas chatting on a rooftop. One link. Let’s talk. No download or signup.">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"OpenClubSpace","url":"https://openclubspace.app/","image":"https://openclubspace.app/og-app.png","description":"Talk with friends in a browser voice room. No download or sign-up required.","applicationCategory":"CommunicationApplication","operatingSystem":"Any","inLanguage":["en","zh-Hans"],"isAccessibleForFree":true,"license":"https://github.com/xinbenlv/OpenClubSpace/blob/main/LICENSE","sameAs":"https://github.com/xinbenlv/OpenClubSpace"}
   </script>
   {{base}}
-  <link rel="preload" href="/lounge.webp" as="image" fetchpriority="low">
-  <link rel="preload" href="/faces.webp" as="image" fetchpriority="low">
+  <link rel="preload" href="/lounge.webp" as="image" imagesrcset="/lounge-small.webp 640w, /lounge.webp 900w" imagesizes="(max-width: 700px) 95vw, 680px" fetchpriority="low">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.mjs" fetchpriority="high"></script>
 </head>
@@ -40,6 +39,7 @@
     <div class="wide">
       <span class="logo">{{mark}}OpenClubSpace</span>
       <div class="right actions">
+        {{theme}}
         <label class="language">
           <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
           <select id="language" data-aria="language" aria-label="Language" disabled>
@@ -58,7 +58,7 @@
       <div class="meta"><b><svg class="i" width="18" height="18" aria-hidden="true"><use href="/art.svg#iheadphones"/></svg><span id="eyebrow"></span></b></div>
       <h1 id="headline"></h1>
       <p id="subtitle"></p>
-      <img class="scene" width="384" height="192" src="/lounge.webp" alt="">
+      <img class="scene" width="900" height="450" src="/lounge.webp" srcset="/lounge-small.webp 640w, /lounge.webp 900w" sizes="(max-width: 700px) 95vw, 680px" alt="">
     </section>
 
     <form id="entry" class="ticket" aria-labelledby="form-title">
@@ -102,11 +102,11 @@
   </noscript>
 
   <main id="room" class="content wide" hidden>
-    <div class="window" aria-hidden="true"></div>
     <div class="intro">
       <div>
         <div class="meta">
           <b><i></i><span id="status" role="status"></span></b>
+          <span id="room-kind"></span>
           <button id="connection" type="button" data-action="network"></button>
           <button id="debug-toggle" type="button" data-action="debug" aria-expanded="false" aria-controls="debug-panel">
             <svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
@@ -158,9 +158,12 @@
         </div>
       </aside>
     </div>
+    <div id="reactions" aria-hidden="true"></div>
+    <div id="reaction-notice" class="sr" role="status"></div>
     <footer>
       <div class="wide">
         <div id="audio-status" class="status"></div>
+        <button id="react" data-action="reactions" type="button" data-aria="reactions"><svg class="i" width="23" height="23" aria-hidden="true"><use href="/art.svg#ismile"/></svg></button>
         <div id="tools" class="tools"></div>
         <button class="exit" data-action="exit"><svg class="i" width="18" height="18" aria-hidden="true"><use href="/art.svg#iout"/></svg><span data-copy="exit"></span></button>
       </div>

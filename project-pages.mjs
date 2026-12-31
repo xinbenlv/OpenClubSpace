@@ -2,7 +2,12 @@
 const read = name => Bun.file(import.meta.dir + '/public/' + name).text()
 const home = 'https://openclubspace.org'
 const mark = await read('icon.svg')
-const base = '<link rel="preload" href="/club.woff2" as="font" type="font/woff2" crossorigin><style>' + await read('base.css') + '</style>'
+const theme = await read('theme.html')
+// The tiny theme bootstrap runs before first paint without another HTTP round trip.
+const bootstrap = (await read('theme.mjs')).replaceAll('\r\n','\n')
+export const themeHash = new Bun.CryptoHasher('sha256').update(bootstrap).digest('base64')
+const base = '<script>' + bootstrap + '</script><style>' + await read('base.css') + '</style>'
+const branded = html => html.replace('{{mark}}',mark).replace('{{theme}}',theme)
 const metadata = (await read('metadata.html')).replace('{{base}}',base)
 // 官网只内嵌实际用到的 SVG 符号。
 const art = await read('art.svg')
@@ -10,16 +15,16 @@ function withArt(html, sheet) {
   const svg = sheet.replace('<svg ', '<svg id="room-art" width="0" height="0" aria-hidden="true" style="position:absolute" ')
   return html.replaceAll('/art.svg#','#').replace(/<body[^>]*>/, body => body + svg)
 }
-const project = (await read('project.html')).replace('{{mark}}',mark)
-const app = (await read('index.html')).replace('{{mark}}',mark).replace('{{base}}',base)
+const project = branded(await read('project.html'))
+const app = branded(await read('index.html')).replace('{{base}}',base)
 export const appPage = withArt(app, art)
 const subset = new HTMLRewriter().on('symbol', {element(node) {
   if (!project.includes('/art.svg#' + node.getAttribute('id') + '"')) node.remove()
 }})
 const icons = await subset.transform(new Response(art)).text()
 const landing = withArt(project,icons).replace('{{metadata}}',metadata)
-const library = (await read('resources.html')).replace('{{metadata}}',metadata)
-const article = (await read('story.html')).replace('{{metadata}}',metadata)
+const library = branded(await read('resources.html')).replace('{{metadata}}',metadata)
+const article = branded(await read('story.html')).replace('{{metadata}}',metadata)
 const experiment = await read('experiment.html')
 const revision = 'e513b9bd4cf904a95992a99ec9efed79a9bc7692'
 const sources = [
@@ -100,11 +105,14 @@ async function render(zh, page='home') {
   const copy = {
     title, description, image, lang, url, schema:JSON.stringify(schema).replaceAll('<', '\\u003c'),
     kind:story ? 'article' : 'website', enURL:home+'/'+suffix, zhURL:home+'/zh/'+suffix,
-    imageAlt:resources ? title : story
+    imageAlt:resources
+      ? (zh ? '项目资料库。技术文章、开发文档与 Open Graph 分享图。八张漫画头像围绕一只忍者狐狸。'
+            : 'Project resources. Engineering notes, setup guides and Open Graph images. A fox ninja sits at the center of a portrait grid.')
+      : story
       ? (zh ? '十个人连麦，一万人怎么听？WebRTC 语音中继与万人离线仿真。'
-            : 'Can 10,000 listen? Ten people talking in a WebRTC relay simulation.')
-      : (zh ? '你的社区，你的语音房。四位朋友在唱片店聊天。'
-            : 'Voice rooms, your way. Friends talking in a record café.'),
+            : 'Ten people talking. Can 10,000 listen? A WebRTC relay simulation with 10,000 listeners.')
+      : (zh ? '你的社区，你的语音房。两位小忍者在屋顶聊天。开源可改造，无需中心音频服务器，许可为 MIT OR Apache-2.0。'
+            : 'Voice rooms, your way. Two ninjas chat on a rooftop. Open source, no central audio server. MIT OR Apache-2.0.'),
     locale:zh ? 'zh_CN' : 'en_US', alternate:zh ? 'en_US' : 'zh_CN',
     picker:zh ? '语言' : 'Language', selected:zh ? ' selected' : '',
     otherPath:(zh ? '/' : '/zh/')+suffix, otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文',
