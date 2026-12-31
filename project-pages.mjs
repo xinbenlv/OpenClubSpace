@@ -105,14 +105,15 @@ async function render(zh, page='home') {
   const copy = {
     title, description, image, lang, url, schema:JSON.stringify(schema).replaceAll('<', '\\u003c'),
     kind:story ? 'article' : 'website', enURL:home+'/'+suffix, zhURL:home+'/zh/'+suffix,
-    imageAlt:resources
+    imageAlt:(resources
       ? (zh ? '项目资料库。技术文章、开发文档与 Open Graph 分享图。八张漫画头像围绕一只忍者狐狸。'
             : 'Project resources. Engineering notes, setup guides and Open Graph images. A fox ninja sits at the center of a portrait grid.')
       : story
       ? (zh ? '十个人连麦，一万人怎么听？WebRTC 语音中继与万人离线仿真。'
             : 'Ten people talking. Can 10,000 listen? A WebRTC relay simulation with 10,000 listeners.')
-      : (zh ? '你的社区，你的语音房。两位小忍者在屋顶聊天。开源可改造，无需中心音频服务器，许可为 MIT OR Apache-2.0。'
-            : 'Voice rooms, your way. Two ninjas chat on a rooftop. Open source, no central audio server. MIT OR Apache-2.0.'),
+      : (zh ? '你的社区，你的语音房。两位小忍者在屋顶聊天。无需中心音频服务器，许可为 MIT OR Apache-2.0。'
+            : 'Voice rooms, your way. Two ninjas chat on a rooftop. No central audio server. MIT OR Apache-2.0.')) +
+      (zh ? '开源项目 · ' : ' Open source · ') + 'github.com/xinbenlv/OpenClubSpace',
     locale:zh ? 'zh_CN' : 'en_US', alternate:zh ? 'en_US' : 'zh_CN',
     picker:zh ? '语言' : 'Language', selected:zh ? ' selected' : '',
     otherPath:(zh ? '/' : '/zh/')+suffix, otherLang:zh ? 'en' : 'zh-Hans', otherLabel:zh ? 'English' : '简体中文',

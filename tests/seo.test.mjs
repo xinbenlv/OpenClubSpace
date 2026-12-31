@@ -6,6 +6,7 @@ import { startServer } from '../server.mjs'
 
 const org = 'https://openclubspace.org'
 const app = 'https://openclubspace.app/'
+const repo = 'https://github.com/xinbenlv/OpenClubSpace'
 let server
 beforeEach(() => { server = startServer({ hostname:'127.0.0.1', port:0 }) })
 afterEach(() => { server.stop(true) })
@@ -54,6 +55,8 @@ function checkCard(meta, locale) {
   expect(meta['twitter:card']).toBe('summary_large_image')
   for (const key of ['og:title','og:description','og:image:alt']) expect(meta[key]).toMatch(/\S/)
   expect(meta['twitter:image:alt']).toBe(meta['og:image:alt'])
+  expect(meta['og:image:alt']).toContain('github.com/xinbenlv/OpenClubSpace')
+  expect(meta['og:image:alt']).toMatch(locale.endsWith('zh') ? /开源/ : /Open source/)
 }
 
 for (const [locale,path] of [['en','/'],['zh','/zh/']]) {
@@ -64,6 +67,7 @@ for (const [locale,path] of [['en','/'],['zh','/zh/']]) {
     expect(text).toMatch(/Clubhouse/i)
     expect(text).toMatch(/Spaces/i)
     expect(anchors).toContain(app)
+    expect(anchors).toContain(repo)
     expect(meta.description).toMatch(/\S/)
     expect(meta['og:url']).toBe(org + path)
     expect(links.canonical).toBe(org + path)
@@ -97,6 +101,7 @@ test('应用首页使用免安装语音房分享卡片', async () => {
   checkCard(meta, 'app')
   expect(links.canonical).toBe(app)
   expect(JSON.parse(json[0])['@type']).toBe('WebApplication')
+  expect(anchors).toContain(repo)
   expect(anchors).toContain(org+'/zh/resources/')
   expect(anchors).toContain(org+'/resources/')
   expect(anchors).toContain(org+'/zh/how-it-works/')

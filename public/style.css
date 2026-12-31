@@ -26,7 +26,9 @@ h2 span{font-size:15px;font-weight:500;color:var(--quiet);margin-left:5px;letter
 .poster h1{text-wrap:balance;font:700 clamp(48px,5.7vw,74px)/1.06 var(--display);white-space:pre-line;letter-spacing:-.025em;margin:0}
 .poster h1:lang(zh){line-height:1.22;letter-spacing:.02em;font-size:clamp(44px,5.25vw,64px)}
 .entrance:has(#lobby-entry[hidden]) h1{font-size:clamp(30px,3.5vw,48px);line-height:1.22}
-.poster p{font-size:18px;text-wrap:balance;color:var(--muted);max-width:475px;margin:18px auto 25px}
+.poster p{font-size:18px;text-wrap:balance;color:var(--muted);max-width:475px;margin:16px auto 0}
+.repo{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:2px auto 12px;min-height:44px;font-weight:700;text-decoration:none;color:var(--second)}
+.repo:hover span,.repo:focus-visible span{text-decoration:underline;text-underline-offset:4px}
 .learn{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 clamp(14px,5vw,25px);margin-top:clamp(24px,5vh,54px)}
 .learn a,noscript a{padding:10px 0;color:var(--quiet);font-size:14px;text-underline-offset:4px}
 .learn a:hover,noscript a:hover{color:var(--accent)}
@@ -60,7 +62,8 @@ input::placeholder{color:var(--quiet);opacity:1;font-weight:400}
  .poster h1,.poster h1:lang(zh){font-size:clamp(28px,8.5vw,42px);white-space:normal;line-height:1.18}
  .poster h1:lang(zh){font-size:clamp(24px,8vw,40px);letter-spacing:0}
  .entrance:has(#lobby-entry[hidden]) .poster h1{font-size:clamp(22px,6vw,32px)}
- .poster p{margin:12px auto;font-size:15px}
+ .poster p{margin-top:8px;font-size:15px}
+ .repo{margin:0 auto 2px;font-size:15px}
  .poster .scene{height:clamp(118px,18vh,200px);object-fit:cover;object-position:50% 49%}
  .ticket{--pad:22px;margin-top:15px;border-radius:17px}
  .ticket h2{font-size:21px}.anon{margin:13px 0 16px;gap:11px}#avatar{width:50px}

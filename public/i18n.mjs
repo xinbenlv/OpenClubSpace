@@ -1,5 +1,6 @@
 // Only interface text belongs here. People choose their own names and room topics.
 const copy = {
+  repository:['GitHub 开源仓库','Open source on GitHub'],
   linkDevice:['关联设备','Link device'],
   linkedDevice:['已关联','Linked'],
   deviceChanged:['设备身份已切换，请重新确认后进入。','The selected identity changed. Review it before joining.'],

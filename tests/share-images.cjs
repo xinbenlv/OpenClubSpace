@@ -7,8 +7,8 @@ const root = join(__dirname, '..', 'public')
 const read = (file, encoding = 'utf8') => readFileSync(join(root, file), encoding)
 const viewport = {width:1200, height:630}
 const cards = [
-  ['en', 'Voice rooms,', 'your way.', 'Open source · MIT OR Apache-2.0', 'No central audio server.'],
-  ['zh', '你的社区，', '你的语音房。', '开源可改造 · MIT OR Apache-2.0', '无需中心音频服务器。'],
+  ['en', 'Voice rooms,', 'your way.', 'MIT OR Apache-2.0', 'No central audio server.'],
+  ['zh', '你的社区，', '你的语音房。', 'MIT OR Apache-2.0', '无需中心音频服务器。'],
   ['app', 'One link.', 'Let’s talk.', 'No download or signup.', '免安装，免注册，链接即聊。'],
   ['how-en', 'Ten people talking.', 'Can 10,000 listen?', 'A WebRTC relay simulation', 'with 10,000 listeners.'],
   ['how-zh', '十个人连麦，', '一万人怎么听？', 'WebRTC 语音中继', '与万人离线仿真'],
@@ -38,7 +38,7 @@ async function generate() {
     await page.setContent(`<!doctype html><meta charset="utf-8">
       <style>
         ${read('base.css')}
-        body{white-space:nowrap;width:1200px;height:630px;padding:57px 0 54px 58px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between}
+        body{white-space:nowrap;width:1200px;height:630px;padding:52px 58px 39px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between}
         .logo{font-size:34px}
         main{width:510px}
         h1{font:850 90px/1.08 var(--display);letter-spacing:-.016em}
@@ -46,10 +46,12 @@ async function generate() {
         h1 em{display:block;font-style:normal;color:var(--accent)}
         p{margin:26px 0 0;font-size:31px;line-height:1.48;font-weight:600;letter-spacing:-.015em}
         p span{display:block}
-        footer{font-size:25px;font-weight:700;color:var(--second)}
-        aside{position:absolute;right:48px;top:65px;width:500px;height:500px;display:none}
+        footer{width:100%;display:flex;align-items:center;gap:20px;border-top:2px solid var(--thin);padding-top:24px;font-size:30px;font-weight:700}
+        footer b{display:flex;align-items:center;gap:8px;font-weight:700;font-size:25px;color:var(--second)}
+        footer small{margin-left:auto;font-size:22px;color:var(--muted);font-weight:600}
+        aside{position:absolute;right:48px;top:18px;width:500px;height:500px;display:none;transform:scale(.92)}
         .face{position:absolute;aspect-ratio:1;border-radius:50%;background:url(data:image/webp;base64,${read('faces.webp','base64')}) 0 0 / 700% 400%;box-shadow:0 0 0 5px var(--paper)}
-        .rooftop{width:556px;right:36px;top:83px;height:470px;clip-path:path('M0 78 Q0 0 78 0 H478 Q556 0 556 78 V344 Q556 422 478 422 H170 Q150 449 77 468 Q98 439 94 422 H78 Q0 422 0 344 Z')}
+        .rooftop{width:556px;right:45px;top:41px;height:470px;transform:scale(.96);clip-path:path('M0 78 Q0 0 78 0 H478 Q556 0 556 78 V344 Q556 422 478 422 H170 Q150 449 77 468 Q98 439 94 422 H78 Q0 422 0 344 Z')}
         .rooftop img{width:100%;height:100%;object-fit:cover;object-position:49% 50%}
         .library .face:nth-child(odd){border-radius:34px}
         .library .face:nth-child(5){border-radius:50%}
@@ -58,7 +60,11 @@ async function generate() {
       <body>
         <div class="logo">${read('icon.svg')}OpenClubSpace</div>
         <main><h1><span></span><em></em></h1><p><span></span><span></span></p></main>
-        <footer></footer>
+        <footer>
+          <b><svg class="i" width="32" height="32" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 8v1q0 3 3 3h6q3 0 3-3V8m-6 4v4"/></svg><span></span></b>
+          <span>github.com/xinbenlv/OpenClubSpace</span>
+          <small></small>
+        </footer>
         <aside class="rooftop"><img src="data:image/webp;base64,${read('lounge.webp','base64')}" alt=""></aside>
         <aside class="relay">${relay}</aside><aside class="library">${portraits}</aside>
       </body>`)
@@ -71,7 +77,8 @@ async function generate() {
         document.documentElement.dataset.theme = theme
         document.body.className = key.includes('-') ? key.split('-')[0] : 'home'
         document.querySelectorAll('main span, main em').forEach((node,i) => node.textContent = lines[i])
-        $('footer').textContent = key==='app' ? 'openclubspace.app' : 'openclubspace.org'
+        $('footer b span').textContent = key==='app' ? 'Open source · 开源' : key.endsWith('zh') ? '开源项目' : 'Open source'
+        $('footer small').textContent = key==='app' ? 'openclubspace.app' : 'openclubspace.org'
         await document.images[0].decode()
         await document.fonts.ready
         for (const el of [$('h1'),$('p')]) {
@@ -81,9 +88,14 @@ async function generate() {
         }
         const logo = $('.logo').getBoundingClientRect()
         const copy = $('main').getBoundingClientRect()
-        const site = $('footer').getBoundingClientRect()
+        const footer = $('footer').getBoundingClientRect()
+        const art = [...document.querySelectorAll('aside')].find(el => el.offsetWidth).getBoundingClientRect()
         return logo.left >= 45 && logo.right <= 570 && logo.top >= 35 && copy.top >= logo.bottom + 15 &&
-          copy.bottom <= site.top - 15 && site.bottom <= innerHeight - 35 &&
+          copy.bottom <= footer.top - 15 && footer.bottom <= innerHeight - 35 &&
+          art.bottom <= footer.top - 5 && art.left >= copy.right + 10 &&
+          $('footer').scrollWidth <= $('footer').clientWidth &&
+          $('footer > span').textContent === 'github.com/xinbenlv/OpenClubSpace' &&
+          /开源|Open source/.test($('footer b').textContent) &&
           parseFloat(getComputedStyle($('h1')).fontSize) >= 48 && parseFloat(getComputedStyle($('p')).fontSize) >= 25
       }, {key,lines,theme})
       assert(fits, 'Check fonts or text width for '+key)

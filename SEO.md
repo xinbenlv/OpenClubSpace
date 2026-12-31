@@ -25,6 +25,7 @@
 2. 应用在[入口 HTML](public/index.html)提供静态说明和 WebApplication 数据。开发者页介绍开源与自建，应用首页突出浏览器直接使用。服务器统一处理[域名与路径](server.mjs)。.com 指向 .org，避免生成第三套内容。
 3. 每篇新增文章都从同语言首页或资料库链接，并加入[官网站点地图](public/sitemap.xml)。[应用站点地图](https://openclubspace.app/sitemap.xml)只包含应用首页。两站分别声明抓取规则。[Google 站点地图指南](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)说明了提交方法。
 4. 更改标题或插画时，同步[分享图模板](tests/share-images.cjs)与图片描述。检查 [Open Graph](https://ogp.me/) 和 X 大图标签是否指向正确的绝对地址。资料库列出七张 1200 × 630 PNG。主页面不加载这些 PNG。
+5. 应用和官网的中英文首屏都直接链接到 [GitHub 仓库](https://github.com/xinbenlv/OpenClubSpace)。七张分享图和图片描述都要标明开源和完整仓库地址。
 
 ## 每次发布前后检查什么？
 
