@@ -1,5 +1,8 @@
 // Only interface text belongs here. People choose their own names and room topics.
 const copy = {
+  linkDevice:['关联设备','Link device'],
+  linkedDevice:['已关联','Linked'],
+  deviceChanged:['设备身份已切换，请重新确认后进入。','The selected identity changed. Review it before joining.'],
   browserId:['身份指纹','Key fingerprint'],
   identityInfo:['浏览器在本机签名。公开厅和邀请房各有独立身份。清除网站数据会失去身份。','This browser signs locally. The lounge and private rooms use separate keys. Clearing site data loses both identities.'],
   localFollow:['公开厅的关注只在本机可见。','Lounge follows are visible only on this browser.'],
@@ -155,7 +158,7 @@ const copy = {
   onStage: ['已上台。准备好后请打开麦克风。','You’re on stage. Unmute when ready.'],
   inviteSent: ['已发送上台邀请。','Invitation sent.'],
   changed: ['房间状态已变化，请检查权限或剩余麦位后重试。','The room changed. Check your permissions and available seats, then try again.'],
-  duplicate: ['同一身份已在另一个页面加入。','You joined this room in another tab.'],
+  duplicate: ['同一身份已在另一台设备或标签页加入。','You joined this room on another device or tab.'],
   roomFull: ['房间人数已达 16 人。','This room is full (16 people).']
 }
 

@@ -3,7 +3,7 @@ import { diagnostics } from './diagnostics.mjs'
 import { t } from './i18n.mjs'
 import { setup, welcome, render, toast, reaction } from './ui.mjs'
 import { createReactions, profileFields } from './social.mjs'
-import { browserIdentity, identityCode } from './identity.mjs'
+import { browserIdentity, identityCode, deviceStatus } from './identity.mjs'
 import { createControl } from './control.mjs'
 import { issue, validate, extend, branch } from './ticket.mjs'
 import { createAudio } from './audio.mjs'
@@ -35,22 +35,62 @@ function save(key,obj) {
   try {localStorage.setItem('earshot.'+key,JSON.stringify(obj));return true} catch {return false}
 }
 let current, invite, pending
-const preferences=[profileFields(read('profile',null)),profileFields(read('lobbyProfile',null))]
-function remember(profile,publicRoom) {
-  preferences[Number(publicRoom)]=profile
-  save(publicRoom?'lobbyProfile':'profile',profile)
+let linked=false, pairing
+const scope=active=>active?'linked.':''
+const profileKey=(active,lobby)=>scope(active)+(lobby?'lobbyProfile':'profile')
+function remember(profile,publicRoom,active) {
+  save(profileKey(active,publicRoom),profile)
 }
+
+async function devices(hash) {
+  if (current || pending || pairing) return
+  const session=pairing={}
+  const panel=document.getElementById('device-panel')
+  const stop=()=>{
+    if (pairing!==session) return
+    pairing=null
+    session.dispose?.()
+    panel.close()
+  }
+  session.stop=stop
+  panel.onclose=stop
+  document.getElementById('device-title').textContent=t('linkDevice')
+  panel.showModal()
+  document.getElementById('device-close').onclick=stop
+  try {
+    const {openDevices}=await import(new URL('./devices.mjs',import.meta.url).href)
+    if (pairing!==session) return
+    session.dispose=openDevices(panel,hash,()=>{
+      const topic=document.getElementById('topic')
+      const draft=topic.value
+      entry().then(()=>{if(!invite)topic.value=draft})
+    })
+  } catch {stop();toast('joinFailed')}
+}
+document.getElementById('device-link').onclick=()=>devices()
+
 async function entry(error) {
   const request=pending={}
   let link=null
+  const pair=location.hash.startsWith('#pair=') ? location.hash : ''
+  if (pair) history.replaceState(null,'',location.pathname)
+  const device=await deviceStatus().catch(()=>null)
+  if (request!==pending) return
   try { link=await readLink() } catch(e) {error=e.message}
   if (request!==pending) return
   pending=null
   invite=link
+  linked=!!device?.active
+  const label=document.getElementById('device-label')
+  label.dataset.copy=linked?'linkedDevice':'linkDevice'
+  label.textContent=t(label.dataset.copy)
+  const preferences=[false,true].map((pub,i)=>profileFields(read(profileKey(linked,pub),device?.profiles?.[i])))
   const saved=link===lobby ? preferences[1] : link ? preferences[0] : preferences[1] || preferences[0]
   welcome({...saved,invite:!!invite,publicRoom:invite===lobby,title:invite?.title,error})
+  if (pair) devices(pair)
 }
 function leave() {
+  pairing?.stop()
   const previous=current
   current=null
   pending?.release?.()
@@ -64,7 +104,7 @@ function quit(error,clear=true) {
   entry(error)
 }
 async function enter({name,title,avatar,publicRoom}) {
-  if (current || pending) return
+  if (current || pending || pairing) return
   const profile=profileFields({name,avatar})
   if (!profile) return entry('required')
   const request=pending={hash:location.hash}
@@ -85,7 +125,7 @@ async function enter({name,title,avatar,publicRoom}) {
       if (request!==pending) return
       if (!acquired) throw Error('alreadyOpen')
     }
-    const me=await browserIdentity(publicRoom)
+    const me=await browserIdentity(publicRoom,linked)
     if (request!==pending) return
     if (me.temporary) toast('noStorage')
     const ticket=publicRoom ? lobby : invite||await issue(me,title)
@@ -94,7 +134,7 @@ async function enter({name,title,avatar,publicRoom}) {
     if (roles) await roles.merge(read('roles.'+ticket.room,[]))
     // A changed link or a discarded page cancels all work before opening a socket.
     if (request!==pending || request.hash!==location.hash) return
-    remember(profile,publicRoom)
+    remember(profile,publicRoom,!!me.device)
     history.replaceState(null,'',url(ticket))
     current=join(me,ticket,request.audio,profile,roles,request.release)
     pending=null
@@ -102,7 +142,7 @@ async function enter({name,title,avatar,publicRoom}) {
     if (request!==pending) return
     request.release?.()
     request.audio?.close()
-    entry(['unsupported','invalidTitle','alreadyOpen'].includes(e.message)?e.message:'joinFailed')
+    entry(['unsupported','invalidTitle','alreadyOpen','deviceChanged'].includes(e.message)?e.message:'joinFailed')
   }
 }
 function join(me,ticket,audio,{name,avatar},roles,release) {
@@ -110,7 +150,7 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
   const publicRoom=ticket===lobby
   const ignored=new Set()
   const cache='roles.'+room
-  const followKey=publicRoom?'lobbyFollowing':'following'
+  const followKey=scope(!!me.device)+(publicRoom?'lobbyFollowing':'following')
   const saved=read(followKey,[])
   const following=new Set(Array.isArray(saved) ? saved.filter(id=>typeof id==='string' && id.length===87) : [])
   const mine={name,avatar,raised:false,muted:true,relay:false,branch:publicRoom?self:branch(ticket)}
@@ -302,7 +342,7 @@ function join(me,ticket,audio,{name,avatar},roles,release) {
         const fields=profileFields(id)
         if (!fields) return toast('required')
         Object.assign(mine,fields)
-        remember(fields,publicRoom)
+        remember(fields,publicRoom,!!me.device)
         update()
         return paint()
       }

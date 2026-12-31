@@ -10,7 +10,7 @@ const iceServers = [
 
 // The WebSocket is only for discovery and negotiation. Admit media after a
 // mutual proof of both DTLS fingerprints, room secret and signing identity.
-export function mesh({ticket, me, ready, dropped, message, track, status, fatal}) {
+export function mesh({ticket, me, ready, dropped, message, track, status, fatal, dataOnly=false}) {
   const {room, n} = ticket
   const peers = new Map(), members = new Set(), queues = new Map()
   let ws, stopped = false, online = false, delay = 800, alive, reconnect
@@ -114,10 +114,12 @@ export function mesh({ticket, me, ready, dropped, message, track, status, fatal}
     peers.set(id,p)
     attach(p)
     if (offer) await pc.setRemoteDescription(offer)
-    const trans = offer ? pc.getTransceivers().find(t=>t.receiver.track.kind==='audio') :
-      pc.addTransceiver('audio',{direction:'sendrecv'})
-    trans.direction = 'sendrecv'
-    p.sender = trans.sender
+    if (!dataOnly) {
+      const trans = offer ? pc.getTransceivers().find(t=>t.receiver.track.kind==='audio') :
+        pc.addTransceiver('audio',{direction:'sendrecv'})
+      trans.direction = 'sendrecv'
+      p.sender = trans.sender
+    }
     await pc.setLocalDescription(offer ? await pc.createAnswer() : await pc.createOffer())
     if (peers.get(id) !== p) return
     signal(id,{sdp:pc.localDescription.toJSON()})

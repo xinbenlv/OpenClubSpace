@@ -1,5 +1,5 @@
 // 链接可重复转发。签名证明房间和分享路径，不授予台上权限。
-import { sign, verify } from './control.mjs'
+import { sign, verify, validSignatureShape } from './control.mjs'
 
 const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
   .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
@@ -27,12 +27,12 @@ export async function validate(ticket) {
     if (!ticket || Object.keys(ticket).sort().join(',') !== 'chain,n,owner,room,s,title') return false
     const {room, owner, title, n, s, chain} = ticket
     if (!validTitle(title) || !validNonce(n) || !token(room,43) || !token(owner,87) ||
-        !token(s,86) || !Array.isArray(chain) || chain.length > 4) return false
+        !validSignatureShape(s) || !Array.isArray(chain) || chain.length > 4) return false
     const seen = new Set([n]), steps = []
     for (const step of chain) {
       if (!Array.isArray(step) || step.length !== 3) return false
       const [by, id, sig] = step
-      if (!token(by,87) || !validNonce(id) || !token(sig,86) || seen.has(id)) return false
+      if (!token(by,87) || !validNonce(id) || !validSignatureShape(sig) || seen.has(id)) return false
       seen.add(id)
       steps.push([by,id,sig])
     }

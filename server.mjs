@@ -2,7 +2,7 @@
 import { brotliCompressSync } from 'node:zlib'
 import { appPage, projectPages, themeHash } from './project-pages.mjs'
 import { lobby, lobbyLimit } from './public/lobby.mjs'
-import { verify } from './public/control.mjs'
+import { verify, validSignatureShape } from './public/control.mjs'
 
 const MAX_PEERS = 16
 const MAX_FRAME = 64 * 1024
@@ -45,7 +45,8 @@ function bucket(limit, perSecond) {
 const compressed = new Map()
 for (const [path,html] of [['/index.html',appPage], ...projectPages])
   compressed.set(path, brotliCompressSync(html))
-for (const path of ['/style.css','/project.css','/story.css','/app.mjs','/project.mjs','/clubhouse-wave.svg']) {
+for (const path of ['/style.css','/project.css','/story.css','/app.mjs','/project.mjs','/clubhouse-wave.svg',
+    '/devices.mjs','/qr.mjs','/pairing.mjs','/identity.mjs','/social.mjs','/mesh.mjs','/ticket.mjs','/control.mjs']) {
   const bytes = await Bun.file(import.meta.dir + '/public' + path).bytes()
   compressed.set(path, brotliCompressSync(bytes))
 }
@@ -107,7 +108,7 @@ export function startServer({
     const nonce = state.nonce
     state.nonce = null // 在异步验签前消费挑战，避免并发重放。
     if (!nonce || typeof room !== 'string' || !/^[\w-]{43}$/.test(room) ||
-        !isId(id) || typeof sig !== 'string' || !/^[\w-]{86}$/.test(sig)) return end(ws)
+        !isId(id) || !validSignatureShape(sig)) return end(ws)
     const ok = await verify(id, JSON.stringify(['join', nonce, room, id]), sig)
     if (state.ended || ws.readyState !== 1) return
     if (!ok) return end(ws)

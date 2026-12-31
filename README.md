@@ -24,6 +24,16 @@ Share a room link with your community, or fork this repository and adapt the int
 
 浏览器先查本机 IndexedDB，首次使用时才由 Web Crypto 生成不可导出的 ECDSA P-256 签名私钥。公开厅与邀请房使用不同密钥。浏览器在本机签名，向对方提供公钥和签名。名片显示简短公钥指纹，关注按完整公钥匹配，同名或改名不影响判断。指纹无法证明真实姓名。清除网站数据、关闭无痕窗口或换设备可能丢失身份与房主权限。无法保存时页面会提示临时身份。
 
+## 手机上已有身份，怎样在电脑上使用？
+
+1. 在新设备打开 [OpenClubSpace](https://openclubspace.app/)，点「关联设备」。用原设备扫码，在存有身份的浏览器里打开。二维码五分钟有效。两端也可以直接传递关联链接。
+2. 只扫描自己面前的设备。两端的六位数字一致时，在原设备点「授权」。核对邀请房身份指纹后，在新设备确认。网络不通时，原设备可复制授权凭证，新设备可在「无法扫码或自动连接？」里粘贴。配对页不申请麦克风或摄像头权限。
+3. 关联后两台设备可独立进房。进入同一间房时后加入的设备接替原连接，麦克风默认关闭。新设备可以点「已关联」切回本机身份。切换保留两份身份，不能撤销授权。
+
+每台设备独立生成两把不可导出的签名私钥。原设备分别签署新设备的两把公钥。房间按原身份验证授权和操作签名。自动配对沿用临时信令和 WebRTC 数据通道。手动配对不依赖信令。配对时复制昵称、头像编号，之后的资料和关注列表各自在本机保存。其他人对原身份的关注仍有效。
+
+每个浏览器保留一个关联身份。只有原设备可授予新设备长期权限，包括主持权限。当前不支持撤销或丢失恢复。旧版网页需要刷新才能识别关联设备的签名。
+
 ## 查看语音延迟
 
 双方上台并打开「调试」。调试浮层显示 Ping 和语音延迟。「详情」可查看音频路径、缓冲和丢包。安静一两秒，再轮流说短句。接收方在说话人头像右上角看到延迟，发送方看「对方听到我」。双方自动校时，用各自网页检测到的起音做配对。「预计出声」加上浏览器报告的输出延迟。设备不支持时只显示「到达网页」。数字不含麦克风采集前的延迟。背景声、回声和重叠说话可能影响配对。
@@ -44,11 +54,13 @@ Bun 1.3.12 可直接运行，无需安装运行依赖。使用 `bun server.mjs`�
 官网在启动时渲染英文 `/` 和中文 `/zh/`。本地用 `/project.html` 和 `/project-zh.html` 预览。官网与应用共用 [base.css](public/base.css)、[忍者标志](public/icon.svg) 和[屋顶插画](public/lounge.webp)。[头像图集](public/faces.webp)按 7 列 4 行排列，头像编号从左上角的 0 开始。入口只加载选中头像所在行的预览图（avatars-0 至 avatars-3）。更新页面插图或文案后，用 `node tests/share-images.cjs` 重新生成七张 1200 × 630 的分享图。资料库位于 `/resources/` 和 `/zh/resources/`，技术文章位于 `/how-it-works/` 和 `/zh/how-it-works/`。容器构建时使用 Bun 合并浏览器入口，独立保留音频工作线程。
 
 ```sh
-node --test tests/{audio,broadcast,control,diagnostics,rtc-stats,score,ticket,social}.test.mjs
+node --test tests/{audio,broadcast,control,delegation,diagnostics,pairing,rtc-stats,score,ticket,social}.test.mjs
 bun test tests/server.test.mjs tests/seo.test.mjs
 node tests/landing.cjs http://127.0.0.1:36789
 node tests/lobby.cjs http://127.0.0.1:36789
 node tests/identity.cjs http://127.0.0.1:36789
+node tests/pair.cjs http://127.0.0.1:36789
+node tests/pair-manual.cjs http://127.0.0.1:36789
 node tests/social.cjs http://127.0.0.1:36789
 node tests/playback.cjs http://127.0.0.1:36789
 node tests/debug.cjs http://127.0.0.1:36789
@@ -60,7 +72,7 @@ node tests/friends.cjs http://127.0.0.1:36789 full
 node tests/friends.cjs http://127.0.0.1:36789 hot
 ```
 
-浏览器测试需已安装 Playwright 与 Chromium，也可用 PLAYWRIGHT_PATH 指向安装目录。请在本机空房测试。playback 用合成麦克风测量实际音频输出，检查自声和重复播放。friends 默认四个浏览器会话，indirect 隔断听众与房主的直接协商，full 在十人同时开麦之后让九人静音，再接入一名听众。hot 在全部十路麦克风开启时接入听众，对本机资源要求高。仿真与网页版的编码和转发策略不同，不能混用结果。
+浏览器测试需已安装 Playwright 与 Chromium，也可用 PLAYWRIGHT_PATH 指向安装目录。配对测试另用 jsQR 1.4.0 解码浏览器实际画布，可通过 JSQR_PATH 指定。页面只在生成二维码时加载本地 [qr 0.6.0](public/qr.mjs)，文件含许可及生成步骤。请在本机空房测试。playback 用合成麦克风测量实际音频输出，检查自声和重复播放。friends 默认四个浏览器会话，indirect 隔断听众与房主的直接协商，full 在十人同时开麦之后让九人静音，再接入一名听众。hot 在全部十路麦克风开启时接入听众，对本机资源要求高。仿真与网页版的编码和转发策略不同，不能混用结果。
 
 ## 开源许可 / License
 

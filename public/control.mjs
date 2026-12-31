@@ -19,14 +19,63 @@ export async function createIdentity() {
   const pair = await crypto.subtle.generateKey(curve, false, ['sign', 'verify'])
   return { id: encode(await crypto.subtle.exportKey('raw', pair.publicKey)), privateKey: pair.privateKey }
 }
+// Only a native root signature can authorize a device. Keep the grant and
+// the device's signed message in separate namespaces from room events.
+const grantText = (id,device) => JSON.stringify(['earshot/device-grant/1',id,device])
+const deviceText = (id,device,text) => JSON.stringify(['earshot/device-message/1',id,device,text])
+const native = me => !('device' in me) && !('grant' in me)
+const rawShape = s => typeof s === 'string' && /^[\w-]{85}[AQgw]$/.test(s)
+export function validSignatureShape(sig) {
+  if (rawShape(sig)) return true
+  if (typeof sig !== 'string' || sig.length !== 261) return false
+  const [device,grant,message] = sig.split('.')
+  try {
+    return rawShape(grant) && rawShape(message) && decode(device,65)[0] === 4
+  } catch { return false }
+}
+async function signRaw(privateKey, text) {
+  return encode(await crypto.subtle.sign(algorithm, privateKey, utf8.encode(text)))
+}
+function verifyRaw(key, text, sig) {
+  return crypto.subtle.verify(algorithm, key, decode(sig,64), utf8.encode(text))
+}
+export async function authorizeDevice(root, device) {
+  const {id,privateKey} = root
+  if (!native(root) || privateKey?.extractable !== false || id === device) throw Error('Invalid root')
+  const key = await publicKey(id)
+  await publicKey(device)
+  const text = grantText(id,device)
+  const grant = await signRaw(privateKey,text)
+  if (!await verifyRaw(key,text,grant)) throw Error('Root identity mismatch')
+  return {id,device,grant}
+}
+async function grantedKey(id,device,grant) {
+  if (id === device || !rawShape(grant)) return null
+  const key = await publicKey(device)
+  const root = await publicKey(id)
+  return await verifyRaw(root,grantText(id,device),grant) ? key : null
+}
+export async function validDeviceGrant(record) {
+  try {
+    return !!await grantedKey(record.id,record.device,record.grant)
+  } catch { return false }
+}
 export async function sign(me, dataString) {
   if (typeof dataString !== 'string') throw TypeError('Expected text')
-  return encode(await crypto.subtle.sign(algorithm, me.privateKey, utf8.encode(dataString)))
+  if (native(me)) return signRaw(me.privateKey,dataString)
+  const {id,device,grant,privateKey} = me
+  if (privateKey?.extractable !== false || !await validDeviceGrant({id,device,grant}))
+    throw Error('Invalid device grant')
+  const sig = await signRaw(privateKey,deviceText(id,device,dataString))
+  return [device,grant,sig].join('.')
 }
 export async function verify(id, dataString, signature) {
   try {
-    return typeof dataString === 'string' && await crypto.subtle.verify(
-      algorithm, await publicKey(id), decode(signature, 64), utf8.encode(dataString))
+    if (typeof dataString !== 'string' || !validSignatureShape(signature)) return false
+    if (signature.length === 86) return await verifyRaw(await publicKey(id),dataString,signature)
+    const [device,grant,sig] = signature.split('.')
+    const key = await grantedKey(id,device,grant)
+    return !!key && await verifyRaw(key,deviceText(id,device,dataString),sig)
   } catch { return false }
 }
 

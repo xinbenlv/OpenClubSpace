@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, expect, test } from 'bun:test'
 import { lobby, lobbyLimit } from '../public/lobby.mjs'
 import { startServer } from '../server.mjs'
-import { createIdentity, sign } from '../public/control.mjs'
+import { createIdentity, sign, authorizeDevice } from '../public/control.mjs'
 
 let server, origin
 const clients = new Set()
@@ -59,6 +59,20 @@ async function enter(me, key = room) {
   expect(welcome.t).toBe('ready')
   return { ...client, peers: welcome.peers }
 }
+
+test('已授权设备能在原身份下响应新挑战，设备独立进入同一信令房间', async () => {
+  const [root,device,peer]=await Promise.all([createIdentity(),createIdentity(),createIdentity()])
+  const linked={...await authorizeDevice(root,device.id),privateKey:device.privateKey}
+  const first=await enter(root)
+  const friend=await enter(peer)
+  expect(friend.peers).toEqual([root.id])
+  const second=await enter(linked)
+  expect(second.peers).toEqual([peer.id])
+  expect(await first.next()).toEqual({t:'add',id:peer.id})
+  expect(await first.next()).toEqual({closed:4001})
+  expect(await friend.next()).toEqual({t:'del',id:root.id})
+  expect(await friend.next()).toEqual({t:'add',id:root.id})
+})
 
 test('静态文件仅限公开资源，禁止跨站信令', async () => {
   const home = await fetch(origin)
